@@ -79,6 +79,9 @@ jobs:
 
           # Emits [{name,bucket}] for Snyk checks on the PR head commit, counting only
           # checks created by the Snyk GitHub App (see header). bucket: pass|fail|pending.
+          # Fail-closed: only an explicit success is a pass; only known in-flight states are
+          # pending; everything else (failure, error, cancelled, timed_out, neutral, skipped,
+          # action_required, stale, or any state GitHub adds later) is a failure.
           fetch_snyk_checks() {
             local runs stats
             if ! runs=$(gh api --paginate "repos/$GH_REPO/commits/$HEAD_SHA/check-runs?per_page=100" --jq '.check_runs[]' 2>/dev/null | jq -s '.'); then
@@ -95,8 +98,8 @@ jobs:
               | [ $runs[]
                   | select(.app.id as $i | $A | index($i))
                   | { name,
-                      bucket: (if .status != "completed" then "pending"
-                               elif (.conclusion | IN("success","neutral","skipped")) then "pass"
+                      bucket: (if (.status | IN("queued","in_progress","waiting","requested","pending")) then "pending"
+                               elif (.status == "completed" and .conclusion == "success") then "pass"
                                else "fail" end) } ]
                 + ( [ $stats[] | select(.creator.id as $i | $C | index($i)) ]
                     | reduce .[] as $s ({}; if has($s.context) then . else .[$s.context] = $s end)  # newest per context
