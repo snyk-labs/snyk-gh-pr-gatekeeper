@@ -8,6 +8,7 @@ name: Security Gatekeeper (Assets API)
 #        - no asset in Snyk             -> FAIL "Repo not imported in Snyk"
 #        - asset but no import target   -> FAIL "Repo not imported in Snyk"
 #        - target exists, no projects   -> pass (nothing for Snyk to check)
+#        - only IaC-type projects       -> pass (Snyk reports no PR check for them)
 #   2. Otherwise Snyk SHOULD report PR checks. Wait for them to appear
 #      (up to SNYK_CHECK_APPEAR_TIMEOUT_MINUTES, default 120). If they never
 #      appear -> fail with an explanatory error.
@@ -16,7 +17,19 @@ name: Security Gatekeeper (Assets API)
 # Required secret:    SNYK_TOKEN
 # Required variable:  SNYK_GROUP_ID
 # Optional variables: SNYK_API_BASE (default https://api.snyk.io; use e.g. https://api.eu.snyk.io),
-#                     SNYK_CHECK_APPEAR_TIMEOUT_MINUTES (default 120)
+#                     SNYK_CHECK_APPEAR_TIMEOUT_MINUTES (default 120),
+#                     SNYK_APP_IDS (comma-separated GitHub App IDs allowed to report Snyk
+#                       check runs; default 372950 = the Snyk GitHub App),
+#                     SNYK_STATUS_CREATOR_IDS (comma-separated GitHub user IDs allowed to post
+#                       Snyk commit statuses; default 141718529 = snyk-io[bot]),
+#                     SNYK_NON_CHECK_PROJECT_TYPES (comma-separated Snyk project types that
+#                       never produce a PR check; default is the IaC types:
+#                       terraformconfig,k8sconfig,cloudconfig,cloudformationconfig,armconfig,helmconfig,iac)
+#
+# Source verification: a check only counts if it was created by the Snyk GitHub App
+# (check runs: app.id; commit statuses: creator.id; numeric IDs, so they
+# cannot be squatted or renamed). A check merely NAMED "snyk"
+# but posted by another workflow/app/user is ignored, so it cannot satisfy the gate.
 
 on:
   pull_request:
@@ -43,6 +56,10 @@ jobs:
           SNYK_API_BASE: ${{ vars.SNYK_API_BASE || 'https://api.snyk.io' }}
           APPEAR_TIMEOUT_MIN: ${{ vars.SNYK_CHECK_APPEAR_TIMEOUT_MINUTES || '120' }}
           PR_NUMBER: ${{ github.event.pull_request.number }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          SNYK_APP_IDS: ${{ vars.SNYK_APP_IDS || '372950' }}
+          SNYK_STATUS_CREATOR_IDS: ${{ vars.SNYK_STATUS_CREATOR_IDS || '141718529' }}
+          SNYK_NON_CHECK_PROJECT_TYPES: ${{ vars.SNYK_NON_CHECK_PROJECT_TYPES || 'terraformconfig,k8sconfig,cloudconfig,cloudformationconfig,armconfig,helmconfig,iac' }}
           REPO_URL: ${{ github.server_url }}/${{ github.repository }}
           SNYK_API_VERSION: "2024-10-15"
         run: |
@@ -65,14 +82,37 @@ jobs:
             echo "$out"
           }
 
-          SNYK_FILTER='[.[] | select((.name | test("snyk"; "i")) and (.name | ascii_downcase != "snyk-aggregate"))]'
-
+          # Emits [{name,bucket}] for Snyk checks on the PR head commit, counting only
+          # checks created by the Snyk GitHub App (see header). bucket: pass|fail|pending.
+          # Fail-closed: only an explicit success is a pass; only known in-flight states are
+          # pending; everything else (failure, error, cancelled, timed_out, neutral, skipped,
+          # action_required, stale, or any state GitHub adds later) is a failure.
           fetch_snyk_checks() {
-            local raw
-            if ! raw=$(gh pr checks "$PR_NUMBER" --json name,bucket 2>/dev/null); then
-              echo "[]"; return 0   # gh exits non-zero while checks are spinning up
+            local runs stats
+            if ! runs=$(gh api --paginate "repos/$GH_REPO/commits/$HEAD_SHA/check-runs?per_page=100" --jq '.check_runs[]' 2>/dev/null | jq -s '.'); then
+              runs="[]"
             fi
-            echo "$raw" | jq "$SNYK_FILTER"
+            # /statuses (not /status): includes the creator, newest first.
+            if ! stats=$(gh api --paginate "repos/$GH_REPO/commits/$HEAD_SHA/statuses?per_page=100" --jq '.[]' 2>/dev/null | jq -s '.'); then
+              stats="[]"
+            fi
+            jq -n --argjson runs "${runs:-[]}" --argjson stats "${stats:-[]}" \
+                  --arg apps "$SNYK_APP_IDS" --arg creators "$SNYK_STATUS_CREATOR_IDS" '
+              ($apps | split(",") | map(gsub("\\s"; "") | tonumber? // empty)) as $A
+              | ($creators | split(",") | map(gsub("\\s"; "") | tonumber? // empty)) as $C
+              | [ $runs[]
+                  | select(.app.id as $i | $A | index($i))
+                  | { name,
+                      bucket: (if (.status | IN("queued","in_progress","waiting","requested","pending")) then "pending"
+                               elif (.status == "completed" and .conclusion == "success") then "pass"
+                               else "fail" end) } ]
+                + ( [ $stats[] | select(.creator.id as $i | $C | index($i)) ]
+                    | reduce .[] as $s ({}; if has($s.context) then . else .[$s.context] = $s end)  # newest per context
+                    | [ .[] | { name: .context,
+                                bucket: (if .state == "pending" then "pending"
+                                         elif .state == "success" then "pass"
+                                         else "fail" end) } ] )
+              | [ .[] | select(.name | test("snyk"; "i")) ]'
           }
 
           # ---------- Step 0: are Snyk PR checks already on the PR? ----------
@@ -111,25 +151,29 @@ jobs:
             fi
             echo "Snyk knows this repository (search asset: ${SEARCH_ASSET_ID:-none}; inventory assets: $(echo $INV_ASSET_IDS | wc -w | tr -d " "))."
 
-            # ---------- Step 2: import target and projects, from the asset relationships ----------
+            # ---------- Step 2: import target and projects ----------
+            # Targets come from the inventory asset relationships. Projects (with their
+            # project_type) come from the Assets API; the inventory projects relationship
+            # does not return projects for repository assets.
             TARGET_COUNT=0
-            PROJECT_COUNT=0
             for ID in $INV_ASSET_IDS; do
               R=$(snyk_api GET "/rest/groups/${SNYK_GROUP_ID}/inventory/assets/${ID}/relationships/targets?version=${SNYK_API_VERSION}&limit=100") \
                 || fail "Failed to list targets for Snyk inventory asset $ID."
               TARGET_COUNT=$(( TARGET_COUNT + $(echo "$R" | jq '[.data[]?] | length') ))
-              R=$(snyk_api GET "/rest/groups/${SNYK_GROUP_ID}/inventory/assets/${ID}/relationships/projects?version=${SNYK_API_VERSION}&limit=100") \
-                || fail "Failed to list projects for Snyk inventory asset $ID."
-              PROJECT_COUNT=$(( PROJECT_COUNT + $(echo "$R" | jq '[.data[]?] | length') ))
             done
+            PROJECT_TYPES="[]"
             if [ -n "$SEARCH_ASSET_ID" ]; then
               R=$(snyk_api GET "/rest/groups/${SNYK_GROUP_ID}/assets/${SEARCH_ASSET_ID}/relationships/projects?version=${SNYK_API_VERSION}&limit=100") \
                 || fail "Failed to list projects for Snyk asset $SEARCH_ASSET_ID."
-              PROJECT_COUNT=$(( PROJECT_COUNT + $(echo "$R" | jq '[.data[]?] | length') ))
+              PROJECT_TYPES=$(echo "$R" | jq -c '[.data[]? | (.attributes.project_type // "unknown")]')
             fi
-            echo "Targets: $TARGET_COUNT, projects: $PROJECT_COUNT."
+            TOTAL_PROJECTS=$(echo "$PROJECT_TYPES" | jq 'length')
+            # Projects that are expected to produce a PR check = all except the exempt (IaC) types.
+            PROJECT_COUNT=$(echo "$PROJECT_TYPES" | jq --arg ex "$SNYK_NON_CHECK_PROJECT_TYPES" \
+              '($ex | split(",") | map(gsub("\\s"; "") | ascii_downcase)) as $E | [.[] | select(ascii_downcase | IN($E[]) | not)] | length')
+            echo "Targets: $TARGET_COUNT, projects: $TOTAL_PROJECTS ($PROJECT_COUNT expected to report PR checks; types: $(echo "$PROJECT_TYPES" | jq -c 'group_by(.) | map({(.[0]): length}) | add // {}'))."
 
-            if [ "$PROJECT_COUNT" -eq 0 ]; then
+            if [ "$TOTAL_PROJECTS" -eq 0 ]; then
               if [ "$TARGET_COUNT" -eq 0 ]; then
                 echo "::error title=Repo not imported in Snyk::Repo not imported in Snyk. Snyk has discovered $REPO_URL, but it has no import target."
                 echo "### Snyk gate: Repo not imported in Snyk (no import target) — failed" >> "$GITHUB_STEP_SUMMARY"
@@ -139,7 +183,12 @@ jobs:
               echo "### Snyk gate: repository imported, target has no projects — passed" >> "$GITHUB_STEP_SUMMARY"
               exit 0
             fi
-            echo "Repository has $PROJECT_COUNT Snyk project(s); Snyk PR checks are expected."
+            if [ "$PROJECT_COUNT" -eq 0 ]; then
+              echo "✅ All $TOTAL_PROJECTS Snyk project(s) are of types that do not report PR checks (e.g. IaC). Nothing to wait for; passing."
+              echo "### Snyk gate: only projects without PR checks (IaC) — passed" >> "$GITHUB_STEP_SUMMARY"
+              exit 0
+            fi
+            echo "Repository has $PROJECT_COUNT Snyk project(s) expected to report PR checks; waiting for them."
 
           }
 
