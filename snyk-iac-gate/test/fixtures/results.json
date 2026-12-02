@@ -1,0 +1,1076 @@
+[
+  {
+    "meta": {
+      "isPrivate": true,
+      "isLicensesEnabled": false,
+      "org": "example-org",
+      "policy": "",
+      "ignoreSettings": {
+        "adminOnly": false,
+        "disregardFilesystemIgnores": false,
+        "reasonRequired": false
+      }
+    },
+    "filesystemPolicy": false,
+    "vulnerabilities": [],
+    "dependencyCount": 0,
+    "licensesPolicy": null,
+    "ignoreSettings": {
+      "adminOnly": false,
+      "disregardFilesystemIgnores": false,
+      "reasonRequired": false
+    },
+    "targetFile": "tf/main.tf",
+    "projectName": "scratchpad",
+    "org": "example-org",
+    "policy": "",
+    "isPrivate": true,
+    "targetFilePath": "/workspace/tf/main.tf",
+    "packageManager": "terraformconfig",
+    "path": "/workspace",
+    "projectType": "terraformconfig",
+    "ok": false,
+    "infrastructureAsCodeIssues": [
+      {
+        "severity": "medium",
+        "resolve": "For AWS provider < v4.0.0, add `logging` block attribute. For AWS provider >= v4.0.0, add `aws_s3_bucket_logging` resource.",
+        "impact": "Enabling server access logging provides detailed records for the requests that are made to a S3 bucket. This information is useful for security and compliance auditing purposes.",
+        "msg": "resource.aws_s3_bucket[b].logging",
+        "remediation": {
+          "terraform": "For AWS provider < v4.0.0, add `logging` block attribute. For AWS provider >= v4.0.0, add `aws_s3_bucket_logging` resource."
+        },
+        "type": "terraformconfig",
+        "subType": "aws_s3_bucket",
+        "issue": "S3 server access logging is disabled",
+        "publicId": "SNYK-CC-00021",
+        "title": "S3 server access logging is disabled",
+        "references": [
+          "https://docs.aws.amazon.com/AmazonS3/latest/dev/ServerLogs.html"
+        ],
+        "id": "SNYK-CC-00021",
+        "isIgnored": false,
+        "iacDescription": {
+          "issue": "S3 server access logging is disabled",
+          "impact": "Enabling server access logging provides detailed records for the requests that are made to a S3 bucket. This information is useful for security and compliance auditing purposes.",
+          "resolve": "For AWS provider < v4.0.0, add `logging` block attribute. For AWS provider >= v4.0.0, add `aws_s3_bucket_logging` resource."
+        },
+        "lineNumber": 10,
+        "documentation": "https://security.snyk.io/rules/cloud/SNYK-CC-00021",
+        "isGeneratedByCustomRule": false,
+        "path": [
+          "resource",
+          "aws_s3_bucket[b]",
+          "logging"
+        ],
+        "compliance": [],
+        "description": "Enabling server access logging provides detailed records for the requests that are made to a S3 bucket. This information is useful for security and compliance auditing purposes."
+      },
+      {
+        "severity": "medium",
+        "resolve": "Set the `aws_s3_bucket` `versioning` block `enabled` field to `true`.",
+        "impact": "By enabling object versioning, data is protected from overwrites and deletions.",
+        "msg": "resource.aws_s3_bucket[b].versioning",
+        "remediation": {
+          "terraform": "Set the `aws_s3_bucket` `versioning` block `enabled` field to `true`."
+        },
+        "type": "terraformconfig",
+        "subType": "aws_s3_bucket",
+        "issue": "S3 bucket versioning is disabled",
+        "publicId": "SNYK-CC-00023",
+        "title": "S3 bucket versioning is disabled",
+        "references": [
+          "https://docs.aws.amazon.com/AmazonS3/latest/userguide/Versioning.html"
+        ],
+        "id": "SNYK-CC-00023",
+        "isIgnored": false,
+        "iacDescription": {
+          "issue": "S3 bucket versioning is disabled",
+          "impact": "By enabling object versioning, data is protected from overwrites and deletions.",
+          "resolve": "Set the `aws_s3_bucket` `versioning` block `enabled` field to `true`."
+        },
+        "lineNumber": 10,
+        "documentation": "https://security.snyk.io/rules/cloud/SNYK-CC-00023",
+        "isGeneratedByCustomRule": false,
+        "path": [
+          "resource",
+          "aws_s3_bucket[b]",
+          "versioning"
+        ],
+        "compliance": [],
+        "description": "By enabling object versioning, data is protected from overwrites and deletions."
+      },
+      {
+        "severity": "medium",
+        "resolve": "Set the `ingress.cidr_blocks` attribute to a more restrictive CIDR block, for example `192.16.0.0/24`.",
+        "impact": "Removing unfettered connectivity to remote console services, such as SSH, reduces a server's exposure to risk.",
+        "msg": "resource.aws_security_group[open].ingress[0].cidr_blocks[0]",
+        "remediation": {
+          "terraform": "Set the `ingress.cidr_blocks` attribute to a more restrictive CIDR block, for example `192.16.0.0/24`."
+        },
+        "type": "terraformconfig",
+        "subType": "aws_security_group",
+        "issue": "VPC security group rule permits ingress from '0.0.0.0/0' to port 22 (SSH)",
+        "publicId": "SNYK-CC-00110",
+        "title": "VPC security group rule permits ingress from '0.0.0.0/0' to port 22 (SSH)",
+        "references": [
+          "https://docs.aws.amazon.com/vpc/latest/userguide/VPC_SecurityGroups.html"
+        ],
+        "id": "SNYK-CC-00110",
+        "isIgnored": false,
+        "iacDescription": {
+          "issue": "VPC security group rule permits ingress from '0.0.0.0/0' to port 22 (SSH)",
+          "impact": "Removing unfettered connectivity to remote console services, such as SSH, reduces a server's exposure to risk.",
+          "resolve": "Set the `ingress.cidr_blocks` attribute to a more restrictive CIDR block, for example `192.16.0.0/24`."
+        },
+        "lineNumber": 7,
+        "documentation": "https://security.snyk.io/rules/cloud/SNYK-CC-00110",
+        "isGeneratedByCustomRule": false,
+        "path": [
+          "resource",
+          "aws_security_group[open]",
+          "ingress[0]",
+          "cidr_blocks[0]"
+        ],
+        "compliance": [],
+        "description": "Removing unfettered connectivity to remote console services, such as SSH, reduces a server's exposure to risk."
+      },
+      {
+        "severity": "medium",
+        "resolve": "Configure the `aws_cloudtrail` `event_selector` block with appropriate settings.",
+        "impact": "Object-level S3 events (GetObject, DeleteObject, and PutObject) are not logged by default, though this is recommended from a security best practices perspective for buckets that contain sensitive data.",
+        "msg": "resource.aws_s3_bucket[b].arn",
+        "remediation": {
+          "terraform": "Configure the `aws_cloudtrail` `event_selector` block with appropriate settings."
+        },
+        "type": "terraformconfig",
+        "subType": "aws_s3_bucket",
+        "issue": "S3 bucket object-level logging for write events is disabled",
+        "publicId": "SNYK-CC-00111",
+        "title": "S3 bucket object-level logging for write events is disabled",
+        "references": [
+          "https://docs.aws.amazon.com/AmazonS3/latest/dev/cloudtrail-logging.html"
+        ],
+        "id": "SNYK-CC-00111",
+        "isIgnored": false,
+        "iacDescription": {
+          "issue": "S3 bucket object-level logging for write events is disabled",
+          "impact": "Object-level S3 events (GetObject, DeleteObject, and PutObject) are not logged by default, though this is recommended from a security best practices perspective for buckets that contain sensitive data.",
+          "resolve": "Configure the `aws_cloudtrail` `event_selector` block with appropriate settings."
+        },
+        "lineNumber": 10,
+        "documentation": "https://security.snyk.io/rules/cloud/SNYK-CC-00111",
+        "isGeneratedByCustomRule": false,
+        "path": [
+          "resource",
+          "aws_s3_bucket[b]",
+          "arn"
+        ],
+        "compliance": [],
+        "description": "Object-level S3 events (GetObject, DeleteObject, and PutObject) are not logged by default, though this is recommended from a security best practices perspective for buckets that contain sensitive data."
+      },
+      {
+        "severity": "medium",
+        "resolve": "Configure the `aws_cloudtrail` `event_selector` block with appropriate settings.",
+        "impact": "Object-level S3 events (GetObject, DeleteObject, and PutObject) are not logged by default, though this is recommended from a security best practices perspective for buckets that contain sensitive data.",
+        "msg": "resource.aws_s3_bucket[b].arn",
+        "remediation": {
+          "terraform": "Configure the `aws_cloudtrail` `event_selector` block with appropriate settings."
+        },
+        "type": "terraformconfig",
+        "subType": "aws_s3_bucket",
+        "issue": "S3 bucket object-level logging for read events is disabled",
+        "publicId": "SNYK-CC-00175",
+        "title": "S3 bucket object-level logging for read events is disabled",
+        "references": [
+          "https://registry.terraform.io/providers/hashicorp/aws/latest/docs/resources/s3_bucket"
+        ],
+        "id": "SNYK-CC-00175",
+        "isIgnored": false,
+        "iacDescription": {
+          "issue": "S3 bucket object-level logging for read events is disabled",
+          "impact": "Object-level S3 events (GetObject, DeleteObject, and PutObject) are not logged by default, though this is recommended from a security best practices perspective for buckets that contain sensitive data.",
+          "resolve": "Configure the `aws_cloudtrail` `event_selector` block with appropriate settings."
+        },
+        "lineNumber": 10,
+        "documentation": "https://security.snyk.io/rules/cloud/SNYK-CC-00175",
+        "isGeneratedByCustomRule": false,
+        "path": [
+          "resource",
+          "aws_s3_bucket[b]",
+          "arn"
+        ],
+        "compliance": [],
+        "description": "Object-level S3 events (GetObject, DeleteObject, and PutObject) are not logged by default, though this is recommended from a security best practices perspective for buckets that contain sensitive data."
+      },
+      {
+        "severity": "medium",
+        "resolve": "Configure a `replication_configuration` block that specifies an IAM role for replicating objects and rules managing the replication.",
+        "impact": "Cross-Region S3 replication can help with meeting compliance requirements, minimizing latency, and increasing operational efficiency. Same-Region S3 replication can help with aggregating logs and compliance with data sovereignty laws.",
+        "msg": "resource.aws_s3_bucket[b].replication_configuration",
+        "remediation": {
+          "terraform": "Configure a `replication_configuration` block that specifies an IAM role for replicating objects and rules managing the replication."
+        },
+        "type": "terraformconfig",
+        "subType": "aws_s3_bucket",
+        "issue": "S3 bucket replication (cross-region or same-region) is not enabled",
+        "publicId": "SNYK-CC-00177",
+        "title": "S3 bucket replication (cross-region or same-region) is not enabled",
+        "references": [
+          "https://registry.terraform.io/providers/hashicorp/aws/latest/docs/resources/s3_bucket"
+        ],
+        "id": "SNYK-CC-00177",
+        "isIgnored": false,
+        "iacDescription": {
+          "issue": "S3 bucket replication (cross-region or same-region) is not enabled",
+          "impact": "Cross-Region S3 replication can help with meeting compliance requirements, minimizing latency, and increasing operational efficiency. Same-Region S3 replication can help with aggregating logs and compliance with data sovereignty laws.",
+          "resolve": "Configure a `replication_configuration` block that specifies an IAM role for replicating objects and rules managing the replication."
+        },
+        "lineNumber": 10,
+        "documentation": "https://security.snyk.io/rules/cloud/SNYK-CC-00177",
+        "isGeneratedByCustomRule": false,
+        "path": [
+          "resource",
+          "aws_s3_bucket[b]",
+          "replication_configuration"
+        ],
+        "compliance": [],
+        "description": "Cross-Region S3 replication can help with meeting compliance requirements, minimizing latency, and increasing operational efficiency. Same-Region S3 replication can help with aggregating logs and compliance with data sovereignty laws."
+      },
+      {
+        "severity": "medium",
+        "resolve": "Configure the `aws_s3_bucket` `policy` field or the `aws_s3_bucket_policy` with a valid action, effect, and condition.",
+        "impact": "To protect data in transit, an S3 bucket policy should deny all HTTP requests to its objects and allow only HTTPS requests. HTTPS uses Transport Layer Security (TLS) to encrypt data, which preserves integrity and prevents tampering.",
+        "msg": "resource.aws_s3_bucket[b].policy",
+        "remediation": {
+          "terraform": "Configure the `aws_s3_bucket` `policy` field or the `aws_s3_bucket_policy` with a valid action, effect, and condition."
+        },
+        "type": "terraformconfig",
+        "subType": "aws_s3_bucket",
+        "issue": "S3 bucket policy does not deny requests that use HTTP",
+        "publicId": "SNYK-CC-00181",
+        "title": "S3 bucket policy does not deny requests that use HTTP",
+        "references": [
+          "https://aws.amazon.com/blogs/security/how-to-use-bucket-policies-and-apply-defense-in-depth-to-help-secure-your-amazon-s3-data/"
+        ],
+        "id": "SNYK-CC-00181",
+        "isIgnored": false,
+        "iacDescription": {
+          "issue": "S3 bucket policy does not deny requests that use HTTP",
+          "impact": "To protect data in transit, an S3 bucket policy should deny all HTTP requests to its objects and allow only HTTPS requests. HTTPS uses Transport Layer Security (TLS) to encrypt data, which preserves integrity and prevents tampering.",
+          "resolve": "Configure the `aws_s3_bucket` `policy` field or the `aws_s3_bucket_policy` with a valid action, effect, and condition."
+        },
+        "lineNumber": 10,
+        "documentation": "https://security.snyk.io/rules/cloud/SNYK-CC-00181",
+        "isGeneratedByCustomRule": false,
+        "path": [
+          "resource",
+          "aws_s3_bucket[b]",
+          "policy"
+        ],
+        "compliance": [],
+        "description": "To protect data in transit, an S3 bucket policy should deny all HTTP requests to its objects and allow only HTTPS requests. HTTPS uses Transport Layer Security (TLS) to encrypt data, which preserves integrity and prevents tampering."
+      },
+      {
+        "severity": "medium",
+        "resolve": "Set the `aws_s3_bucket` `versioning` block `mfa_delete` field to `true`.",
+        "impact": "S3 bucket will not enforce MFA login on delete requests.",
+        "msg": "resource.aws_s3_bucket[b].versioning",
+        "remediation": {
+          "terraform": "Set the `aws_s3_bucket` `versioning` block `mfa_delete` field to `true`."
+        },
+        "type": "terraformconfig",
+        "subType": "aws_s3_bucket",
+        "issue": "S3 bucket MFA delete control is disabled",
+        "publicId": "SNYK-CC-00234",
+        "title": "S3 bucket MFA delete control is disabled",
+        "references": [
+          "https://docs.aws.amazon.com/AmazonS3/latest/userguide/MultiFactorAuthenticationDelete.html"
+        ],
+        "id": "SNYK-CC-00234",
+        "isIgnored": false,
+        "iacDescription": {
+          "issue": "S3 bucket MFA delete control is disabled",
+          "impact": "S3 bucket will not enforce MFA login on delete requests.",
+          "resolve": "Set the `aws_s3_bucket` `versioning` block `mfa_delete` field to `true`."
+        },
+        "lineNumber": 10,
+        "documentation": "https://security.snyk.io/rules/cloud/SNYK-CC-00234",
+        "isGeneratedByCustomRule": false,
+        "path": [
+          "resource",
+          "aws_s3_bucket[b]",
+          "versioning"
+        ],
+        "compliance": [],
+        "description": "S3 bucket will not enforce MFA login on delete requests."
+      },
+      {
+        "severity": "critical",
+        "resolve": "Remove any `aws_s3_bucket` `acl`, `grant`, and/or `policy` fields that allow public read or write access. Optionally use an `aws_s3_bucket_public_access_block` or `aws_s3_account_public_access_block`.",
+        "impact": "S3 bucket policies and ACLs should not be configured for public read access. It is a security risk for a bucket to have an ACL or bucket policy that is configured for public read access, even if the bucket itself is not currently public. A bucket configured for public read access can potentially be made public, allowing any AWS user or anonymous user to access the data in it.",
+        "msg": "resource.aws_s3_bucket[b].acl",
+        "remediation": {
+          "terraform": "Remove any `aws_s3_bucket` `acl`, `grant`, and/or `policy` fields that allow public read or write access. Optionally use an `aws_s3_bucket_public_access_block` or `aws_s3_account_public_access_block`."
+        },
+        "type": "terraformconfig",
+        "subType": "aws_s3_bucket",
+        "issue": "S3 Bucket should not be publicly readable and writable",
+        "publicId": "SNYK-CC-00268",
+        "title": "S3 Bucket should not be publicly readable and writable",
+        "references": [
+          "https://registry.terraform.io/providers/hashicorp/aws/latest/docs/resources/s3_bucket"
+        ],
+        "id": "SNYK-CC-00268",
+        "isIgnored": false,
+        "iacDescription": {
+          "issue": "S3 Bucket should not be publicly readable and writable",
+          "impact": "S3 bucket policies and ACLs should not be configured for public read access. It is a security risk for a bucket to have an ACL or bucket policy that is configured for public read access, even if the bucket itself is not currently public. A bucket configured for public read access can potentially be made public, allowing any AWS user or anonymous user to access the data in it.",
+          "resolve": "Remove any `aws_s3_bucket` `acl`, `grant`, and/or `policy` fields that allow public read or write access. Optionally use an `aws_s3_bucket_public_access_block` or `aws_s3_account_public_access_block`."
+        },
+        "lineNumber": 12,
+        "documentation": "https://security.snyk.io/rules/cloud/SNYK-CC-00268",
+        "isGeneratedByCustomRule": false,
+        "path": [
+          "resource",
+          "aws_s3_bucket[b]",
+          "acl"
+        ],
+        "compliance": [],
+        "description": "S3 bucket policies and ACLs should not be configured for public read access. It is a security risk for a bucket to have an ACL or bucket policy that is configured for public read access, even if the bucket itself is not currently public. A bucket configured for public read access can potentially be made public, allowing any AWS user or anonymous user to access the data in it."
+      },
+      {
+        "severity": "high",
+        "resolve": "Remove any `aws_s3_bucket` `acl`, `grant`, and/or `policy` fields that allow public read access. Optionally use an `aws_s3_bucket_public_access_block` or `aws_s3_account_public_access_block`.",
+        "impact": "S3 buckets should not be publicly readable. A bucket with a public ACL or bucket policy is exposed to the entire internet if all block public access settings are disabled at the resource and account level. This poses a critical security vulnerability, as any AWS user or anonymous user can access the data in the bucket.",
+        "msg": "resource.aws_s3_bucket[b].acl",
+        "remediation": {
+          "terraform": "Remove any `aws_s3_bucket` `acl`, `grant`, and/or `policy` fields that allow public read access. Optionally use an `aws_s3_bucket_public_access_block` or `aws_s3_account_public_access_block`."
+        },
+        "type": "terraformconfig",
+        "subType": "aws_s3_bucket",
+        "issue": "S3 Bucket is publicly readable",
+        "publicId": "SNYK-CC-00285",
+        "title": "S3 Bucket is publicly readable",
+        "references": [
+          "https://docs.aws.amazon.com/AmazonS3/latest/userguide/bucket-policies.html"
+        ],
+        "id": "SNYK-CC-00285",
+        "isIgnored": false,
+        "iacDescription": {
+          "issue": "S3 Bucket is publicly readable",
+          "impact": "S3 buckets should not be publicly readable. A bucket with a public ACL or bucket policy is exposed to the entire internet if all block public access settings are disabled at the resource and account level. This poses a critical security vulnerability, as any AWS user or anonymous user can access the data in the bucket.",
+          "resolve": "Remove any `aws_s3_bucket` `acl`, `grant`, and/or `policy` fields that allow public read access. Optionally use an `aws_s3_bucket_public_access_block` or `aws_s3_account_public_access_block`."
+        },
+        "lineNumber": 12,
+        "documentation": "https://security.snyk.io/rules/cloud/SNYK-CC-00285",
+        "isGeneratedByCustomRule": false,
+        "path": [
+          "resource",
+          "aws_s3_bucket[b]",
+          "acl"
+        ],
+        "compliance": [],
+        "description": "S3 buckets should not be publicly readable. A bucket with a public ACL or bucket policy is exposed to the entire internet if all block public access settings are disabled at the resource and account level. This poses a critical security vulnerability, as any AWS user or anonymous user can access the data in the bucket."
+      },
+      {
+        "severity": "medium",
+        "resolve": "Set `description` attribute to a meaningful statement.",
+        "impact": "A missing security group description increases the security management overhead.",
+        "msg": "resource.aws_security_group[open].description",
+        "remediation": {
+          "terraform": "Set `description` attribute to a meaningful statement."
+        },
+        "type": "terraformconfig",
+        "subType": "aws_security_group",
+        "issue": "Security group description is missing",
+        "publicId": "SNYK-CC-00321",
+        "title": "Security group description is missing",
+        "references": [
+          "https://docs.aws.amazon.com/vpc/latest/userguide/VPC_SecurityGroups.html"
+        ],
+        "id": "SNYK-CC-00321",
+        "isIgnored": false,
+        "iacDescription": {
+          "issue": "Security group description is missing",
+          "impact": "A missing security group description increases the security management overhead.",
+          "resolve": "Set `description` attribute to a meaningful statement."
+        },
+        "lineNumber": 1,
+        "documentation": "https://security.snyk.io/rules/cloud/SNYK-CC-00321",
+        "isGeneratedByCustomRule": false,
+        "path": [
+          "resource",
+          "aws_security_group[open]",
+          "description"
+        ],
+        "compliance": [],
+        "description": "A missing security group description increases the security management overhead."
+      },
+      {
+        "severity": "low",
+        "resolve": "Set the `ingress.cidr_blocks` attribute in `aws_security_group` resource to `[CIDR/32]`,Set the `cidr_blocks` attribute in `aws_security_group_rule` resource to `[CIDR/32]`.",
+        "impact": "Allowing ingress traffic from CIDR blocks larger than /32 exposes the network to a wider range of IP addresses, increasing the risk of network scanning and unauthorized access.",
+        "msg": "resource.aws_security_group[open].ingress[0].cidr_blocks[0]",
+        "remediation": {
+          "terraform": "Set the `ingress.cidr_blocks` attribute in `aws_security_group` resource to `[CIDR/32]`,Set the `cidr_blocks` attribute in `aws_security_group_rule` resource to `[CIDR/32]`."
+        },
+        "type": "terraformconfig",
+        "subType": "aws_security_group",
+        "issue": "VPC security group rule ingress is not restricted to /32 CIDR block",
+        "publicId": "SNYK-CC-00747",
+        "title": "VPC security group rule ingress is not restricted to /32 CIDR block",
+        "references": [
+          "https://registry.terraform.io/providers/hashicorp/aws/latest/docs/resources/security_group"
+        ],
+        "id": "SNYK-CC-00747",
+        "isIgnored": false,
+        "iacDescription": {
+          "issue": "VPC security group rule ingress is not restricted to /32 CIDR block",
+          "impact": "Allowing ingress traffic from CIDR blocks larger than /32 exposes the network to a wider range of IP addresses, increasing the risk of network scanning and unauthorized access.",
+          "resolve": "Set the `ingress.cidr_blocks` attribute in `aws_security_group` resource to `[CIDR/32]`,Set the `cidr_blocks` attribute in `aws_security_group_rule` resource to `[CIDR/32]`."
+        },
+        "lineNumber": 7,
+        "documentation": "https://security.snyk.io/rules/cloud/SNYK-CC-00747",
+        "isGeneratedByCustomRule": false,
+        "path": [
+          "resource",
+          "aws_security_group[open]",
+          "ingress[0]",
+          "cidr_blocks[0]"
+        ],
+        "compliance": [],
+        "description": "Allowing ingress traffic from CIDR blocks larger than /32 exposes the network to a wider range of IP addresses, increasing the risk of network scanning and unauthorized access."
+      }
+    ],
+    "infrastructureAsCodeSuccesses": [
+      {
+        "id": "SNYK-CC-00022",
+        "severity": "medium",
+        "type": "terraformconfig",
+        "subType": "aws_s3_bucket",
+        "path": [
+          "resource",
+          "aws_s3_bucket[b]"
+        ],
+        "msg": "resource.aws_s3_bucket[b]",
+        "isIgnored": false
+      },
+      {
+        "id": "SNYK-CC-00029",
+        "severity": "critical",
+        "type": "terraformconfig",
+        "subType": "aws_s3_bucket",
+        "path": [
+          "resource",
+          "aws_s3_bucket[b]",
+          "policy"
+        ],
+        "msg": "resource.aws_s3_bucket[b].policy",
+        "isIgnored": false
+      },
+      {
+        "id": "SNYK-CC-00031",
+        "severity": "medium",
+        "type": "terraformconfig",
+        "subType": "aws_security_group",
+        "path": [
+          "resource",
+          "aws_security_group[open]",
+          "ingress[0]",
+          "cidr_blocks[0]"
+        ],
+        "msg": "resource.aws_security_group[open].ingress[0].cidr_blocks[0]",
+        "isIgnored": false
+      },
+      {
+        "id": "SNYK-CC-00091",
+        "severity": "medium",
+        "type": "terraformconfig",
+        "subType": "aws_security_group",
+        "path": [
+          "resource",
+          "aws_security_group[open]",
+          "ingress[0]",
+          "cidr_blocks[0]"
+        ],
+        "msg": "resource.aws_security_group[open].ingress[0].cidr_blocks[0]",
+        "isIgnored": false
+      },
+      {
+        "id": "SNYK-CC-00092",
+        "severity": "medium",
+        "type": "terraformconfig",
+        "subType": "aws_security_group",
+        "path": [
+          "resource",
+          "aws_security_group[open]",
+          "ingress[0]",
+          "cidr_blocks[0]"
+        ],
+        "msg": "resource.aws_security_group[open].ingress[0].cidr_blocks[0]",
+        "isIgnored": false
+      },
+      {
+        "id": "SNYK-CC-00093",
+        "severity": "medium",
+        "type": "terraformconfig",
+        "subType": "aws_security_group",
+        "path": [
+          "resource",
+          "aws_security_group[open]",
+          "ingress[0]",
+          "cidr_blocks[0]"
+        ],
+        "msg": "resource.aws_security_group[open].ingress[0].cidr_blocks[0]",
+        "isIgnored": false
+      },
+      {
+        "id": "SNYK-CC-00096",
+        "severity": "medium",
+        "type": "terraformconfig",
+        "subType": "aws_security_group",
+        "path": [
+          "resource",
+          "aws_security_group[open]",
+          "ingress[0]",
+          "cidr_blocks[0]"
+        ],
+        "msg": "resource.aws_security_group[open].ingress[0].cidr_blocks[0]",
+        "isIgnored": false
+      },
+      {
+        "id": "SNYK-CC-00099",
+        "severity": "medium",
+        "type": "terraformconfig",
+        "subType": "aws_security_group",
+        "path": [
+          "resource",
+          "aws_security_group[open]",
+          "ingress[0]",
+          "cidr_blocks[0]"
+        ],
+        "msg": "resource.aws_security_group[open].ingress[0].cidr_blocks[0]",
+        "isIgnored": false
+      },
+      {
+        "id": "SNYK-CC-00100",
+        "severity": "medium",
+        "type": "terraformconfig",
+        "subType": "aws_security_group",
+        "path": [
+          "resource",
+          "aws_security_group[open]",
+          "ingress[0]",
+          "cidr_blocks[0]"
+        ],
+        "msg": "resource.aws_security_group[open].ingress[0].cidr_blocks[0]",
+        "isIgnored": false
+      },
+      {
+        "id": "SNYK-CC-00102",
+        "severity": "medium",
+        "type": "terraformconfig",
+        "subType": "aws_security_group",
+        "path": [
+          "resource",
+          "aws_security_group[open]",
+          "ingress[0]",
+          "cidr_blocks[0]"
+        ],
+        "msg": "resource.aws_security_group[open].ingress[0].cidr_blocks[0]",
+        "isIgnored": false
+      },
+      {
+        "id": "SNYK-CC-00104",
+        "severity": "medium",
+        "type": "terraformconfig",
+        "subType": "aws_security_group",
+        "path": [
+          "resource",
+          "aws_security_group[open]",
+          "ingress[0]",
+          "cidr_blocks[0]"
+        ],
+        "msg": "resource.aws_security_group[open].ingress[0].cidr_blocks[0]",
+        "isIgnored": false
+      },
+      {
+        "id": "SNYK-CC-00106",
+        "severity": "medium",
+        "type": "terraformconfig",
+        "subType": "aws_security_group",
+        "path": [
+          "resource",
+          "aws_security_group[open]",
+          "ingress[0]",
+          "cidr_blocks[0]"
+        ],
+        "msg": "resource.aws_security_group[open].ingress[0].cidr_blocks[0]",
+        "isIgnored": false
+      },
+      {
+        "id": "SNYK-CC-00107",
+        "severity": "high",
+        "type": "terraformconfig",
+        "subType": "aws_s3_bucket",
+        "path": [
+          "resource",
+          "aws_s3_bucket[b]"
+        ],
+        "msg": "resource.aws_s3_bucket[b]",
+        "isIgnored": false
+      },
+      {
+        "id": "SNYK-CC-00112",
+        "severity": "medium",
+        "type": "terraformconfig",
+        "subType": "aws_s3_bucket",
+        "path": [
+          "resource",
+          "aws_s3_bucket[b]",
+          "policy"
+        ],
+        "msg": "resource.aws_s3_bucket[b].policy",
+        "isIgnored": false
+      },
+      {
+        "id": "SNYK-CC-00118",
+        "severity": "medium",
+        "type": "terraformconfig",
+        "subType": "aws_security_group",
+        "path": [
+          "resource",
+          "aws_security_group[open]",
+          "ingress[0]",
+          "cidr_blocks[0]"
+        ],
+        "msg": "resource.aws_security_group[open].ingress[0].cidr_blocks[0]",
+        "isIgnored": false
+      },
+      {
+        "id": "SNYK-CC-00119",
+        "severity": "medium",
+        "type": "terraformconfig",
+        "subType": "aws_security_group",
+        "path": [
+          "resource",
+          "aws_security_group[open]",
+          "ingress[0]",
+          "cidr_blocks[0]"
+        ],
+        "msg": "resource.aws_security_group[open].ingress[0].cidr_blocks[0]",
+        "isIgnored": false
+      },
+      {
+        "id": "SNYK-CC-00123",
+        "severity": "medium",
+        "type": "terraformconfig",
+        "subType": "aws_security_group",
+        "path": [
+          "resource",
+          "aws_security_group[open]",
+          "ingress[0]",
+          "cidr_blocks[0]"
+        ],
+        "msg": "resource.aws_security_group[open].ingress[0].cidr_blocks[0]",
+        "isIgnored": false
+      },
+      {
+        "id": "SNYK-CC-00124",
+        "severity": "medium",
+        "type": "terraformconfig",
+        "subType": "aws_security_group",
+        "path": [
+          "resource",
+          "aws_security_group[open]",
+          "ingress[0]",
+          "cidr_blocks[0]"
+        ],
+        "msg": "resource.aws_security_group[open].ingress[0].cidr_blocks[0]",
+        "isIgnored": false
+      },
+      {
+        "id": "SNYK-CC-00127",
+        "severity": "medium",
+        "type": "terraformconfig",
+        "subType": "aws_security_group",
+        "path": [
+          "resource",
+          "aws_security_group[open]",
+          "ingress[0]",
+          "cidr_blocks[0]"
+        ],
+        "msg": "resource.aws_security_group[open].ingress[0].cidr_blocks[0]",
+        "isIgnored": false
+      },
+      {
+        "id": "SNYK-CC-00128",
+        "severity": "medium",
+        "type": "terraformconfig",
+        "subType": "aws_security_group",
+        "path": [
+          "resource",
+          "aws_security_group[open]",
+          "ingress[0]",
+          "cidr_blocks[0]"
+        ],
+        "msg": "resource.aws_security_group[open].ingress[0].cidr_blocks[0]",
+        "isIgnored": false
+      },
+      {
+        "id": "SNYK-CC-00131",
+        "severity": "medium",
+        "type": "terraformconfig",
+        "subType": "aws_security_group",
+        "path": [
+          "resource",
+          "aws_security_group[open]",
+          "ingress[0]",
+          "cidr_blocks[0]"
+        ],
+        "msg": "resource.aws_security_group[open].ingress[0].cidr_blocks[0]",
+        "isIgnored": false
+      },
+      {
+        "id": "SNYK-CC-00137",
+        "severity": "medium",
+        "type": "terraformconfig",
+        "subType": "aws_security_group",
+        "path": [
+          "resource",
+          "aws_security_group[open]",
+          "ingress[0]",
+          "cidr_blocks[0]"
+        ],
+        "msg": "resource.aws_security_group[open].ingress[0].cidr_blocks[0]",
+        "isIgnored": false
+      },
+      {
+        "id": "SNYK-CC-00138",
+        "severity": "medium",
+        "type": "terraformconfig",
+        "subType": "aws_security_group",
+        "path": [
+          "resource",
+          "aws_security_group[open]",
+          "ingress[0]",
+          "cidr_blocks[0]"
+        ],
+        "msg": "resource.aws_security_group[open].ingress[0].cidr_blocks[0]",
+        "isIgnored": false
+      },
+      {
+        "id": "SNYK-CC-00140",
+        "severity": "medium",
+        "type": "terraformconfig",
+        "subType": "aws_security_group",
+        "path": [
+          "resource",
+          "aws_security_group[open]",
+          "ingress[0]",
+          "cidr_blocks[0]"
+        ],
+        "msg": "resource.aws_security_group[open].ingress[0].cidr_blocks[0]",
+        "isIgnored": false
+      },
+      {
+        "id": "SNYK-CC-00145",
+        "severity": "medium",
+        "type": "terraformconfig",
+        "subType": "aws_security_group",
+        "path": [
+          "resource",
+          "aws_security_group[open]",
+          "ingress[0]",
+          "cidr_blocks[0]"
+        ],
+        "msg": "resource.aws_security_group[open].ingress[0].cidr_blocks[0]",
+        "isIgnored": false
+      },
+      {
+        "id": "SNYK-CC-00155",
+        "severity": "medium",
+        "type": "terraformconfig",
+        "subType": "aws_security_group",
+        "path": [
+          "resource",
+          "aws_security_group[open]",
+          "ingress[0]",
+          "cidr_blocks[0]"
+        ],
+        "msg": "resource.aws_security_group[open].ingress[0].cidr_blocks[0]",
+        "isIgnored": false
+      },
+      {
+        "id": "SNYK-CC-00157",
+        "severity": "medium",
+        "type": "terraformconfig",
+        "subType": "aws_security_group",
+        "path": [
+          "resource",
+          "aws_security_group[open]",
+          "ingress[0]",
+          "cidr_blocks[0]"
+        ],
+        "msg": "resource.aws_security_group[open].ingress[0].cidr_blocks[0]",
+        "isIgnored": false
+      },
+      {
+        "id": "SNYK-CC-00164",
+        "severity": "medium",
+        "type": "terraformconfig",
+        "subType": "aws_security_group",
+        "path": [
+          "resource",
+          "aws_security_group[open]",
+          "ingress[0]",
+          "cidr_blocks[0]"
+        ],
+        "msg": "resource.aws_security_group[open].ingress[0].cidr_blocks[0]",
+        "isIgnored": false
+      },
+      {
+        "id": "SNYK-CC-00165",
+        "severity": "medium",
+        "type": "terraformconfig",
+        "subType": "aws_security_group",
+        "path": [
+          "resource",
+          "aws_security_group[open]",
+          "ingress[0]",
+          "cidr_blocks[0]"
+        ],
+        "msg": "resource.aws_security_group[open].ingress[0].cidr_blocks[0]",
+        "isIgnored": false
+      },
+      {
+        "id": "SNYK-CC-00166",
+        "severity": "medium",
+        "type": "terraformconfig",
+        "subType": "aws_security_group",
+        "path": [
+          "resource",
+          "aws_security_group[open]",
+          "ingress[0]",
+          "cidr_blocks[0]"
+        ],
+        "msg": "resource.aws_security_group[open].ingress[0].cidr_blocks[0]",
+        "isIgnored": false
+      },
+      {
+        "id": "SNYK-CC-00169",
+        "severity": "medium",
+        "type": "terraformconfig",
+        "subType": "aws_security_group",
+        "path": [
+          "resource",
+          "aws_security_group[open]",
+          "ingress[0]",
+          "cidr_blocks[0]"
+        ],
+        "msg": "resource.aws_security_group[open].ingress[0].cidr_blocks[0]",
+        "isIgnored": false
+      },
+      {
+        "id": "SNYK-CC-00173",
+        "severity": "medium",
+        "type": "terraformconfig",
+        "subType": "aws_security_group",
+        "path": [
+          "resource",
+          "aws_security_group[open]",
+          "ingress[0]",
+          "cidr_blocks[0]"
+        ],
+        "msg": "resource.aws_security_group[open].ingress[0].cidr_blocks[0]",
+        "isIgnored": false
+      },
+      {
+        "id": "SNYK-CC-00178",
+        "severity": "medium",
+        "type": "terraformconfig",
+        "subType": "aws_security_group",
+        "path": [
+          "resource",
+          "aws_security_group[open]",
+          "ingress[0]",
+          "cidr_blocks[0]"
+        ],
+        "msg": "resource.aws_security_group[open].ingress[0].cidr_blocks[0]",
+        "isIgnored": false
+      },
+      {
+        "id": "SNYK-CC-00184",
+        "severity": "medium",
+        "type": "terraformconfig",
+        "subType": "aws_security_group",
+        "path": [
+          "resource",
+          "aws_security_group[open]",
+          "ingress[0]",
+          "cidr_blocks[0]"
+        ],
+        "msg": "resource.aws_security_group[open].ingress[0].cidr_blocks[0]",
+        "isIgnored": false
+      },
+      {
+        "id": "SNYK-CC-00186",
+        "severity": "medium",
+        "type": "terraformconfig",
+        "subType": "aws_security_group",
+        "path": [
+          "resource",
+          "aws_security_group[open]",
+          "ingress[0]",
+          "cidr_blocks[0]"
+        ],
+        "msg": "resource.aws_security_group[open].ingress[0].cidr_blocks[0]",
+        "isIgnored": false
+      },
+      {
+        "id": "SNYK-CC-00191",
+        "severity": "medium",
+        "type": "terraformconfig",
+        "subType": "aws_s3_bucket",
+        "path": [
+          "resource",
+          "aws_s3_bucket[b]"
+        ],
+        "msg": "resource.aws_s3_bucket[b]",
+        "isIgnored": false
+      },
+      {
+        "id": "SNYK-CC-00195",
+        "severity": "medium",
+        "type": "terraformconfig",
+        "subType": "aws_s3_bucket",
+        "path": [
+          "resource",
+          "aws_s3_bucket[b]"
+        ],
+        "msg": "resource.aws_s3_bucket[b]",
+        "isIgnored": false
+      },
+      {
+        "id": "SNYK-CC-00200",
+        "severity": "medium",
+        "type": "terraformconfig",
+        "subType": "aws_security_group",
+        "path": [
+          "resource",
+          "aws_security_group[open]",
+          "ingress[0]",
+          "cidr_blocks[0]"
+        ],
+        "msg": "resource.aws_security_group[open].ingress[0].cidr_blocks[0]",
+        "isIgnored": false
+      },
+      {
+        "id": "SNYK-CC-00206",
+        "severity": "medium",
+        "type": "terraformconfig",
+        "subType": "aws_security_group",
+        "path": [
+          "resource",
+          "aws_security_group[open]",
+          "ingress[0]",
+          "cidr_blocks[0]"
+        ],
+        "msg": "resource.aws_security_group[open].ingress[0].cidr_blocks[0]",
+        "isIgnored": false
+      },
+      {
+        "id": "SNYK-CC-00211",
+        "severity": "medium",
+        "type": "terraformconfig",
+        "subType": "aws_security_group",
+        "path": [
+          "resource",
+          "aws_security_group[open]",
+          "ingress[0]",
+          "from_port"
+        ],
+        "msg": "resource.aws_security_group[open].ingress[0].from_port",
+        "isIgnored": false
+      },
+      {
+        "id": "SNYK-CC-00213",
+        "severity": "medium",
+        "type": "terraformconfig",
+        "subType": "aws_security_group",
+        "path": [
+          "resource",
+          "aws_security_group[open]",
+          "ingress[0]",
+          "cidr_blocks[0]"
+        ],
+        "msg": "resource.aws_security_group[open].ingress[0].cidr_blocks[0]",
+        "isIgnored": false
+      },
+      {
+        "id": "SNYK-CC-00266",
+        "severity": "high",
+        "type": "terraformconfig",
+        "subType": "aws_s3_bucket",
+        "path": [
+          "resource",
+          "aws_s3_bucket[b]"
+        ],
+        "msg": "resource.aws_s3_bucket[b]",
+        "isIgnored": false
+      },
+      {
+        "id": "SNYK-CC-00275",
+        "severity": "medium",
+        "type": "terraformconfig",
+        "subType": "aws_security_group",
+        "path": [
+          "resource",
+          "aws_security_group[open]",
+          "ingress[0]",
+          "from_port"
+        ],
+        "msg": "resource.aws_security_group[open].ingress[0].from_port",
+        "isIgnored": false
+      },
+      {
+        "id": "SNYK-CC-00280",
+        "severity": "high",
+        "type": "terraformconfig",
+        "subType": "aws_s3_bucket",
+        "path": [
+          "resource",
+          "aws_s3_bucket[b]"
+        ],
+        "msg": "resource.aws_s3_bucket[b]",
+        "isIgnored": false
+      },
+      {
+        "id": "SNYK-CC-00325",
+        "severity": "medium",
+        "type": "terraformconfig",
+        "subType": "aws_s3_bucket",
+        "path": [
+          "resource",
+          "aws_s3_bucket[b]"
+        ],
+        "msg": "resource.aws_s3_bucket[b]",
+        "isIgnored": false
+      },
+      {
+        "id": "SNYK-CC-00471",
+        "severity": "medium",
+        "type": "terraformconfig",
+        "subType": "aws_security_group",
+        "path": [
+          "resource",
+          "aws_security_group[open]",
+          "ingress[0]",
+          "cidr_blocks[0]"
+        ],
+        "msg": "resource.aws_security_group[open].ingress[0].cidr_blocks[0]",
+        "isIgnored": false
+      }
+    ]
+  }
+]

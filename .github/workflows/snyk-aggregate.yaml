@@ -16,20 +16,27 @@ name: Security Gatekeeper (Assets API)
 #
 # Required secret:    SNYK_TOKEN
 # Required variable:  SNYK_GROUP_ID
-# Optional variables: SNYK_API_BASE (default https://api.snyk.io; use e.g. https://api.eu.snyk.io),
-#                     SNYK_CHECK_APPEAR_TIMEOUT_MINUTES (default 120),
-#                     SNYK_APP_IDS (comma-separated GitHub App IDs allowed to report Snyk
-#                       check runs; default 372950 = the Snyk GitHub App),
-#                     SNYK_STATUS_CREATOR_IDS (comma-separated GitHub user IDs allowed to post
-#                       Snyk commit statuses; default 141718529 = snyk-io[bot]),
-#                     SNYK_NON_CHECK_PROJECT_TYPES (comma-separated Snyk project types that
-#                       never produce a PR check; default is the IaC types:
-#                       terraformconfig,k8sconfig,cloudconfig,cloudformationconfig,armconfig,helmconfig,iac)
+# Optional variables: SNYK_API_BASE (default https://api.snyk.io; must be one of the official
+#                       Snyk API hosts: api.snyk.io, api.eu.snyk.io, api.au.snyk.io, api.us.snyk.io),
+#                     SNYK_CHECK_APPEAR_TIMEOUT_MINUTES (default 120, whole minutes)
 #
-# Source verification: a check only counts if it was created by the Snyk GitHub App
+# Source verification: a check only counts if it was created by an official Snyk GitHub App
 # (check runs: app.id; commit statuses: creator.id; numeric IDs, so they
 # cannot be squatted or renamed). A check merely NAMED "snyk"
 # but posted by another workflow/app/user is ignored, so it cannot satisfy the gate.
+#
+# Trust boundary: this workflow is meant to run as a REQUIRED workflow, where repository-level
+# Actions variables override organization-level ones. Anything that decides what counts as a
+# Snyk check (the app/bot IDs and the exempt project types below) is therefore hardcoded in
+# this file, which lives in the locked-down central repo, and NOT read from vars.*. The API base
+# is restricted to an allowlist because SNYK_TOKEN is sent to it. To support another Snyk
+# deployment, edit the constants in this file.
+#
+# Official Snyk GitHub Apps / bot users, per region (verified with `gh api apps/<slug>`):
+#   US-01 snyk-io     app 372950  bot 141718529
+#   EU    snyk-io-eu  app 647416  bot 151849532
+#   AU    snyk-io-au  app 653495  bot 152058162
+#   US-02 snyk-io-us  app 653426  bot 152054537
 
 on:
   pull_request:
@@ -57,15 +64,25 @@ jobs:
           APPEAR_TIMEOUT_MIN: ${{ vars.SNYK_CHECK_APPEAR_TIMEOUT_MINUTES || '120' }}
           PR_NUMBER: ${{ github.event.pull_request.number }}
           HEAD_SHA: ${{ github.event.pull_request.head.sha }}
-          SNYK_APP_IDS: ${{ vars.SNYK_APP_IDS || '372950' }}
-          SNYK_STATUS_CREATOR_IDS: ${{ vars.SNYK_STATUS_CREATOR_IDS || '141718529' }}
-          SNYK_NON_CHECK_PROJECT_TYPES: ${{ vars.SNYK_NON_CHECK_PROJECT_TYPES || 'terraformconfig,k8sconfig,cloudconfig,cloudformationconfig,armconfig,helmconfig,iac' }}
+          # Hardcoded on purpose (see "Trust boundary" above); do not switch these to vars.*.
+          SNYK_APP_IDS: "372950,647416,653495,653426"
+          SNYK_STATUS_CREATOR_IDS: "141718529,151849532,152058162,152054537"
+          SNYK_NON_CHECK_PROJECT_TYPES: "terraformconfig,k8sconfig,cloudconfig,cloudformationconfig,armconfig,helmconfig,iac"
           REPO_URL: ${{ github.server_url }}/${{ github.repository }}
           SNYK_API_VERSION: "2024-10-15"
         run: |
           set -uo pipefail
 
           fail() { echo "::error title=Snyk gate failed::$*"; exit 1; }
+
+          # SNYK_TOKEN is sent to SNYK_API_BASE, and repo-level variables can override the
+          # org-level value, so only official Snyk API hosts are accepted.
+          [[ "$SNYK_API_BASE" =~ ^https://api(\.(eu|au|us))?\.snyk\.io$ ]] \
+            || fail "SNYK_API_BASE '$SNYK_API_BASE' is not an official Snyk API host (api.snyk.io, api.eu.snyk.io, api.au.snyk.io, api.us.snyk.io)."
+          [[ "$APPEAR_TIMEOUT_MIN" =~ ^[0-9]+$ ]] \
+            || fail "SNYK_CHECK_APPEAR_TIMEOUT_MINUTES must be a whole number of minutes (got '$APPEAR_TIMEOUT_MIN')."
+          [[ -z "${SNYK_GROUP_ID:-}" || "$SNYK_GROUP_ID" =~ ^[0-9a-fA-F-]{36}$ ]] \
+            || fail "SNYK_GROUP_ID must be a group UUID."
 
           snyk_api() {
             # $1=method $2=path+query [$3=json body] [$4=content-type]; prints body, non-zero on HTTP error
@@ -83,36 +100,56 @@ jobs:
           }
 
           # Emits [{name,bucket}] for Snyk checks on the PR head commit, counting only
-          # checks created by the Snyk GitHub App (see header). bucket: pass|fail|pending.
+          # checks created by a Snyk GitHub App (see header). bucket: pass|fail|pending.
           # Fail-closed: only an explicit success is a pass; only known in-flight states are
           # pending; everything else (failure, error, cancelled, timed_out, neutral, skipped,
           # action_required, stale, or any state GitHub adds later) is a failure.
+          #
+          # Returns NON-ZERO if either GitHub API call fails. An API error must never look like
+          # "no checks", because callers treat an empty, settled list as a pass.
+          # Responses are projected to the few fields needed inside `gh --jq` and handed to jq via
+          # files: full check-run objects can exceed the 128 KiB single-argument limit (E2BIG).
           fetch_snyk_checks() {
-            local runs stats
-            if ! runs=$(gh api --paginate "repos/$GH_REPO/commits/$HEAD_SHA/check-runs?per_page=100" --jq '.check_runs[]' 2>/dev/null | jq -s '.'); then
-              runs="[]"
-            fi
+            local runs_f stats_f rc=0
+            runs_f=$(mktemp) && stats_f=$(mktemp) || return 1
+            gh api --paginate "repos/$GH_REPO/commits/$HEAD_SHA/check-runs?per_page=100" \
+              --jq '.check_runs[] | {name, status, conclusion, app_id: .app.id}' > "$runs_f" 2>/dev/null || rc=1
             # /statuses (not /status): includes the creator, newest first.
-            if ! stats=$(gh api --paginate "repos/$GH_REPO/commits/$HEAD_SHA/statuses?per_page=100" --jq '.[]' 2>/dev/null | jq -s '.'); then
-              stats="[]"
+            gh api --paginate "repos/$GH_REPO/commits/$HEAD_SHA/statuses?per_page=100" \
+              --jq '.[] | {context, state, creator_id: .creator.id}' > "$stats_f" 2>/dev/null || rc=1
+            if [ "$rc" -eq 0 ]; then
+              jq -n --slurpfile runs "$runs_f" --slurpfile stats "$stats_f" \
+                    --arg apps "$SNYK_APP_IDS" --arg creators "$SNYK_STATUS_CREATOR_IDS" '
+                ($apps | split(",") | map(gsub("\\s"; "") | tonumber? // empty)) as $A
+                | ($creators | split(",") | map(gsub("\\s"; "") | tonumber? // empty)) as $C
+                | [ $runs[]
+                    | select(.app_id as $i | $A | index($i))
+                    | { name,
+                        bucket: (if (.status | IN("queued","in_progress","waiting","requested","pending")) then "pending"
+                                 elif (.status == "completed" and .conclusion == "success") then "pass"
+                                 else "fail" end) } ]
+                  + ( [ $stats[] | select(.creator_id as $i | $C | index($i)) ]
+                      | reduce .[] as $s ({}; if has($s.context) then . else .[$s.context] = $s end)  # newest per context
+                      | [ .[] | { name: .context,
+                                  bucket: (if .state == "pending" then "pending"
+                                           elif .state == "success" then "pass"
+                                           else "fail" end) } ] )
+                | [ .[] | select(.name | test("snyk"; "i")) ]' || rc=1
             fi
-            jq -n --argjson runs "${runs:-[]}" --argjson stats "${stats:-[]}" \
-                  --arg apps "$SNYK_APP_IDS" --arg creators "$SNYK_STATUS_CREATOR_IDS" '
-              ($apps | split(",") | map(gsub("\\s"; "") | tonumber? // empty)) as $A
-              | ($creators | split(",") | map(gsub("\\s"; "") | tonumber? // empty)) as $C
-              | [ $runs[]
-                  | select(.app.id as $i | $A | index($i))
-                  | { name,
-                      bucket: (if (.status | IN("queued","in_progress","waiting","requested","pending")) then "pending"
-                               elif (.status == "completed" and .conclusion == "success") then "pass"
-                               else "fail" end) } ]
-                + ( [ $stats[] | select(.creator.id as $i | $C | index($i)) ]
-                    | reduce .[] as $s ({}; if has($s.context) then . else .[$s.context] = $s end)  # newest per context
-                    | [ .[] | { name: .context,
-                                bucket: (if .state == "pending" then "pending"
-                                         elif .state == "success" then "pass"
-                                         else "fail" end) } ] )
-              | [ .[] | select(.name | test("snyk"; "i")) ]'
+            rm -f "$runs_f" "$stats_f"
+            return "$rc"
+          }
+
+          # Reads the checks into CHECKS, tolerating transient GitHub API errors: returns 1 (after a
+          # warning) so the caller can wait and retry, and gives up after MAX_API_ERRORS in a row.
+          MAX_API_ERRORS=10
+          API_ERRORS=0
+          poll_checks() {
+            if CHECKS=$(fetch_snyk_checks); then API_ERRORS=0; return 0; fi
+            API_ERRORS=$(( API_ERRORS + 1 ))
+            echo "::warning title=GitHub API::Could not read PR checks ($API_ERRORS/$MAX_API_ERRORS consecutive failures); will retry."
+            [ "$API_ERRORS" -lt "$MAX_API_ERRORS" ] || fail "The GitHub API kept failing while reading the Snyk PR checks, so the result can't be verified."
+            return 1
           }
 
           # ---------- Step 0: are Snyk PR checks already on the PR? ----------
@@ -163,14 +200,24 @@ jobs:
             done
             PROJECT_TYPES="[]"
             if [ -n "$SEARCH_ASSET_ID" ]; then
-              R=$(snyk_api GET "/rest/groups/${SNYK_GROUP_ID}/assets/${SEARCH_ASSET_ID}/relationships/projects?version=${SNYK_API_VERSION}&limit=100") \
-                || fail "Failed to list projects for Snyk asset $SEARCH_ASSET_ID."
-              PROJECT_TYPES=$(echo "$R" | jq -c '[.data[]? | (.attributes.project_type // "unknown")]')
+              # Follow links.next so a repo with more than 100 projects is judged on all of them.
+              NEXT="/rest/groups/${SNYK_GROUP_ID}/assets/${SEARCH_ASSET_ID}/relationships/projects?version=${SNYK_API_VERSION}&limit=100"
+              PAGES=0
+              while [ -n "$NEXT" ]; do
+                PAGES=$(( PAGES + 1 ))
+                [ "$PAGES" -le 100 ] || fail "Snyk asset $SEARCH_ASSET_ID has more than 100 pages of projects."
+                # Only follow Snyk REST paths: the token is attached to every request.
+                [[ "$NEXT" == /rest/* ]] || fail "Unexpected pagination link from the Snyk API: $NEXT"
+                R=$(snyk_api GET "$NEXT") || fail "Failed to list projects for Snyk asset $SEARCH_ASSET_ID."
+                PROJECT_TYPES=$(echo "$R" | jq -c --argjson cur "$PROJECT_TYPES" \
+                  '$cur + [.data[]? | (.attributes.project_type | if . == null or . == "" then "unknown" else . end)]')
+                NEXT=$(echo "$R" | jq -r '.links.next // empty')
+              done
             fi
             TOTAL_PROJECTS=$(echo "$PROJECT_TYPES" | jq 'length')
             # Projects that are expected to produce a PR check = all except the exempt (IaC) types.
             PROJECT_COUNT=$(echo "$PROJECT_TYPES" | jq --arg ex "$SNYK_NON_CHECK_PROJECT_TYPES" \
-              '($ex | split(",") | map(gsub("\\s"; "") | ascii_downcase)) as $E | [.[] | select(ascii_downcase | IN($E[]) | not)] | length')
+              '($ex | split(",") | map(gsub("\\s"; "") | ascii_downcase | select(length > 0))) as $E | [.[] | select(ascii_downcase | IN($E[]) | not)] | length')
             echo "Targets: $TARGET_COUNT, projects: $TOTAL_PROJECTS ($PROJECT_COUNT expected to report PR checks; types: $(echo "$PROJECT_TYPES" | jq -c 'group_by(.) | map({(.[0]): length}) | add // {}'))."
 
             if [ "$TOTAL_PROJECTS" -eq 0 ]; then
@@ -192,7 +239,7 @@ jobs:
 
           }
 
-          CHECKS=$(fetch_snyk_checks)
+          until poll_checks; do sleep 10; done
           if [ "$(echo "$CHECKS" | jq 'length')" -gt 0 ]; then
             echo "Snyk PR check(s) already present on PR #$PR_NUMBER; skipping the Snyk lookup."
           else
@@ -202,8 +249,7 @@ jobs:
 
           DEADLINE=$(( $(date +%s) + APPEAR_TIMEOUT_MIN * 60 ))
           while :; do
-            CHECKS=$(fetch_snyk_checks)
-            [ "$(echo "$CHECKS" | jq 'length')" -gt 0 ] && break
+            if poll_checks && [ "$(echo "$CHECKS" | jq 'length')" -gt 0 ]; then break; fi
             if [ "$(date +%s)" -ge "$DEADLINE" ]; then
               fail "Repository $REPO_URL is imported to Snyk with $PROJECT_COUNT project(s), but no Snyk PR check appeared on PR #$PR_NUMBER within ${APPEAR_TIMEOUT_MIN} minutes. Snyk may be down, the PR checks integration may be disabled for this repo/branch, or the PR targets a branch Snyk does not monitor. Re-run this job once resolved, or raise SNYK_CHECK_APPEAR_TIMEOUT_MINUTES."
             fi
@@ -214,11 +260,19 @@ jobs:
 
           # Wait as long as necessary (bounded only by the job timeout) for completion.
           while :; do
-            CHECKS=$(fetch_snyk_checks)
+            # A failed API call is a retry, never "nothing pending, nothing failed".
+            poll_checks || { sleep 30; continue; }
             TOTAL=$(echo "$CHECKS" | jq 'length')
             PENDING=$(echo "$CHECKS" | jq '[.[] | select(.bucket == "pending")] | length')
             FAILED=$(echo "$CHECKS" | jq '[.[] | select(.bucket == "fail")] | length')
             echo "Snyk checks: $TOTAL total, $PENDING pending, $FAILED failed."
+
+            # Checks were detected above, so an empty list now is not a pass: keep waiting.
+            if [ "$TOTAL" -eq 0 ]; then
+              echo "::warning title=Snyk checks::No Snyk checks visible any more; waiting for them to reappear."
+              sleep 30
+              continue
+            fi
 
             if [ "$PENDING" -eq 0 ]; then
               if [ "$FAILED" -eq 0 ]; then
