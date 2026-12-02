@@ -1,0 +1,7 @@
+{
+  "name": "snyk-iac-gate",
+  "private": true,
+  "description": "Snyk IaC gate GitHub Action (no runtime dependencies)",
+  "engines": { "node": ">=20" },
+  "scripts": { "test": "node --test \"test/*.test.js\"" }
+}

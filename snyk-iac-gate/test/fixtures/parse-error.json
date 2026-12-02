@@ -1,0 +1,424 @@
+[
+  {
+    "ok": false,
+    "code": 2105,
+    "error": "failed to parse input",
+    "path": "pe"
+  },
+  {
+    "ok": false,
+    "code": 2105,
+    "error": "failed to parse input",
+    "path": "pe/broken.tf"
+  },
+  {
+    "meta": {
+      "isPrivate": true,
+      "isLicensesEnabled": false,
+      "org": "example-org",
+      "policy": "",
+      "ignoreSettings": {
+        "adminOnly": false,
+        "disregardFilesystemIgnores": false,
+        "reasonRequired": false
+      }
+    },
+    "filesystemPolicy": false,
+    "vulnerabilities": [],
+    "dependencyCount": 0,
+    "licensesPolicy": null,
+    "ignoreSettings": {
+      "adminOnly": false,
+      "disregardFilesystemIgnores": false,
+      "reasonRequired": false
+    },
+    "targetFile": "pe/med.tf",
+    "projectName": "scratchpad",
+    "org": "example-org",
+    "policy": "",
+    "isPrivate": true,
+    "targetFilePath": "/workspace/pe/med.tf",
+    "packageManager": "terraformconfig",
+    "path": "/workspace",
+    "projectType": "terraformconfig",
+    "ok": false,
+    "infrastructureAsCodeIssues": [
+      {
+        "severity": "medium",
+        "resolve": "For AWS provider < v4.0.0, add `logging` block attribute. For AWS provider >= v4.0.0, add `aws_s3_bucket_logging` resource.",
+        "impact": "Enabling server access logging provides detailed records for the requests that are made to a S3 bucket. This information is useful for security and compliance auditing purposes.",
+        "msg": "resource.aws_s3_bucket[b].logging",
+        "remediation": {
+          "terraform": "For AWS provider < v4.0.0, add `logging` block attribute. For AWS provider >= v4.0.0, add `aws_s3_bucket_logging` resource."
+        },
+        "type": "terraformconfig",
+        "subType": "aws_s3_bucket",
+        "issue": "S3 server access logging is disabled",
+        "publicId": "SNYK-CC-00021",
+        "title": "S3 server access logging is disabled",
+        "references": [
+          "https://docs.aws.amazon.com/AmazonS3/latest/dev/ServerLogs.html"
+        ],
+        "id": "SNYK-CC-00021",
+        "isIgnored": false,
+        "iacDescription": {
+          "issue": "S3 server access logging is disabled",
+          "impact": "Enabling server access logging provides detailed records for the requests that are made to a S3 bucket. This information is useful for security and compliance auditing purposes.",
+          "resolve": "For AWS provider < v4.0.0, add `logging` block attribute. For AWS provider >= v4.0.0, add `aws_s3_bucket_logging` resource."
+        },
+        "lineNumber": 1,
+        "documentation": "https://security.snyk.io/rules/cloud/SNYK-CC-00021",
+        "isGeneratedByCustomRule": false,
+        "path": [
+          "resource",
+          "aws_s3_bucket[b]",
+          "logging"
+        ],
+        "compliance": [],
+        "description": "Enabling server access logging provides detailed records for the requests that are made to a S3 bucket. This information is useful for security and compliance auditing purposes."
+      },
+      {
+        "severity": "medium",
+        "resolve": "Set the `aws_s3_bucket` `versioning` block `enabled` field to `true`.",
+        "impact": "By enabling object versioning, data is protected from overwrites and deletions.",
+        "msg": "resource.aws_s3_bucket[b].versioning",
+        "remediation": {
+          "terraform": "Set the `aws_s3_bucket` `versioning` block `enabled` field to `true`."
+        },
+        "type": "terraformconfig",
+        "subType": "aws_s3_bucket",
+        "issue": "S3 bucket versioning is disabled",
+        "publicId": "SNYK-CC-00023",
+        "title": "S3 bucket versioning is disabled",
+        "references": [
+          "https://docs.aws.amazon.com/AmazonS3/latest/userguide/Versioning.html"
+        ],
+        "id": "SNYK-CC-00023",
+        "isIgnored": false,
+        "iacDescription": {
+          "issue": "S3 bucket versioning is disabled",
+          "impact": "By enabling object versioning, data is protected from overwrites and deletions.",
+          "resolve": "Set the `aws_s3_bucket` `versioning` block `enabled` field to `true`."
+        },
+        "lineNumber": 1,
+        "documentation": "https://security.snyk.io/rules/cloud/SNYK-CC-00023",
+        "isGeneratedByCustomRule": false,
+        "path": [
+          "resource",
+          "aws_s3_bucket[b]",
+          "versioning"
+        ],
+        "compliance": [],
+        "description": "By enabling object versioning, data is protected from overwrites and deletions."
+      },
+      {
+        "severity": "medium",
+        "resolve": "Configure the `aws_cloudtrail` `event_selector` block with appropriate settings.",
+        "impact": "Object-level S3 events (GetObject, DeleteObject, and PutObject) are not logged by default, though this is recommended from a security best practices perspective for buckets that contain sensitive data.",
+        "msg": "resource.aws_s3_bucket[b].arn",
+        "remediation": {
+          "terraform": "Configure the `aws_cloudtrail` `event_selector` block with appropriate settings."
+        },
+        "type": "terraformconfig",
+        "subType": "aws_s3_bucket",
+        "issue": "S3 bucket object-level logging for write events is disabled",
+        "publicId": "SNYK-CC-00111",
+        "title": "S3 bucket object-level logging for write events is disabled",
+        "references": [
+          "https://docs.aws.amazon.com/AmazonS3/latest/dev/cloudtrail-logging.html"
+        ],
+        "id": "SNYK-CC-00111",
+        "isIgnored": false,
+        "iacDescription": {
+          "issue": "S3 bucket object-level logging for write events is disabled",
+          "impact": "Object-level S3 events (GetObject, DeleteObject, and PutObject) are not logged by default, though this is recommended from a security best practices perspective for buckets that contain sensitive data.",
+          "resolve": "Configure the `aws_cloudtrail` `event_selector` block with appropriate settings."
+        },
+        "lineNumber": 1,
+        "documentation": "https://security.snyk.io/rules/cloud/SNYK-CC-00111",
+        "isGeneratedByCustomRule": false,
+        "path": [
+          "resource",
+          "aws_s3_bucket[b]",
+          "arn"
+        ],
+        "compliance": [],
+        "description": "Object-level S3 events (GetObject, DeleteObject, and PutObject) are not logged by default, though this is recommended from a security best practices perspective for buckets that contain sensitive data."
+      },
+      {
+        "severity": "medium",
+        "resolve": "Configure the `aws_cloudtrail` `event_selector` block with appropriate settings.",
+        "impact": "Object-level S3 events (GetObject, DeleteObject, and PutObject) are not logged by default, though this is recommended from a security best practices perspective for buckets that contain sensitive data.",
+        "msg": "resource.aws_s3_bucket[b].arn",
+        "remediation": {
+          "terraform": "Configure the `aws_cloudtrail` `event_selector` block with appropriate settings."
+        },
+        "type": "terraformconfig",
+        "subType": "aws_s3_bucket",
+        "issue": "S3 bucket object-level logging for read events is disabled",
+        "publicId": "SNYK-CC-00175",
+        "title": "S3 bucket object-level logging for read events is disabled",
+        "references": [
+          "https://registry.terraform.io/providers/hashicorp/aws/latest/docs/resources/s3_bucket"
+        ],
+        "id": "SNYK-CC-00175",
+        "isIgnored": false,
+        "iacDescription": {
+          "issue": "S3 bucket object-level logging for read events is disabled",
+          "impact": "Object-level S3 events (GetObject, DeleteObject, and PutObject) are not logged by default, though this is recommended from a security best practices perspective for buckets that contain sensitive data.",
+          "resolve": "Configure the `aws_cloudtrail` `event_selector` block with appropriate settings."
+        },
+        "lineNumber": 1,
+        "documentation": "https://security.snyk.io/rules/cloud/SNYK-CC-00175",
+        "isGeneratedByCustomRule": false,
+        "path": [
+          "resource",
+          "aws_s3_bucket[b]",
+          "arn"
+        ],
+        "compliance": [],
+        "description": "Object-level S3 events (GetObject, DeleteObject, and PutObject) are not logged by default, though this is recommended from a security best practices perspective for buckets that contain sensitive data."
+      },
+      {
+        "severity": "medium",
+        "resolve": "Configure a `replication_configuration` block that specifies an IAM role for replicating objects and rules managing the replication.",
+        "impact": "Cross-Region S3 replication can help with meeting compliance requirements, minimizing latency, and increasing operational efficiency. Same-Region S3 replication can help with aggregating logs and compliance with data sovereignty laws.",
+        "msg": "resource.aws_s3_bucket[b].replication_configuration",
+        "remediation": {
+          "terraform": "Configure a `replication_configuration` block that specifies an IAM role for replicating objects and rules managing the replication."
+        },
+        "type": "terraformconfig",
+        "subType": "aws_s3_bucket",
+        "issue": "S3 bucket replication (cross-region or same-region) is not enabled",
+        "publicId": "SNYK-CC-00177",
+        "title": "S3 bucket replication (cross-region or same-region) is not enabled",
+        "references": [
+          "https://registry.terraform.io/providers/hashicorp/aws/latest/docs/resources/s3_bucket"
+        ],
+        "id": "SNYK-CC-00177",
+        "isIgnored": false,
+        "iacDescription": {
+          "issue": "S3 bucket replication (cross-region or same-region) is not enabled",
+          "impact": "Cross-Region S3 replication can help with meeting compliance requirements, minimizing latency, and increasing operational efficiency. Same-Region S3 replication can help with aggregating logs and compliance with data sovereignty laws.",
+          "resolve": "Configure a `replication_configuration` block that specifies an IAM role for replicating objects and rules managing the replication."
+        },
+        "lineNumber": 1,
+        "documentation": "https://security.snyk.io/rules/cloud/SNYK-CC-00177",
+        "isGeneratedByCustomRule": false,
+        "path": [
+          "resource",
+          "aws_s3_bucket[b]",
+          "replication_configuration"
+        ],
+        "compliance": [],
+        "description": "Cross-Region S3 replication can help with meeting compliance requirements, minimizing latency, and increasing operational efficiency. Same-Region S3 replication can help with aggregating logs and compliance with data sovereignty laws."
+      },
+      {
+        "severity": "medium",
+        "resolve": "Configure the `aws_s3_bucket` `policy` field or the `aws_s3_bucket_policy` with a valid action, effect, and condition.",
+        "impact": "To protect data in transit, an S3 bucket policy should deny all HTTP requests to its objects and allow only HTTPS requests. HTTPS uses Transport Layer Security (TLS) to encrypt data, which preserves integrity and prevents tampering.",
+        "msg": "resource.aws_s3_bucket[b].policy",
+        "remediation": {
+          "terraform": "Configure the `aws_s3_bucket` `policy` field or the `aws_s3_bucket_policy` with a valid action, effect, and condition."
+        },
+        "type": "terraformconfig",
+        "subType": "aws_s3_bucket",
+        "issue": "S3 bucket policy does not deny requests that use HTTP",
+        "publicId": "SNYK-CC-00181",
+        "title": "S3 bucket policy does not deny requests that use HTTP",
+        "references": [
+          "https://aws.amazon.com/blogs/security/how-to-use-bucket-policies-and-apply-defense-in-depth-to-help-secure-your-amazon-s3-data/"
+        ],
+        "id": "SNYK-CC-00181",
+        "isIgnored": false,
+        "iacDescription": {
+          "issue": "S3 bucket policy does not deny requests that use HTTP",
+          "impact": "To protect data in transit, an S3 bucket policy should deny all HTTP requests to its objects and allow only HTTPS requests. HTTPS uses Transport Layer Security (TLS) to encrypt data, which preserves integrity and prevents tampering.",
+          "resolve": "Configure the `aws_s3_bucket` `policy` field or the `aws_s3_bucket_policy` with a valid action, effect, and condition."
+        },
+        "lineNumber": 1,
+        "documentation": "https://security.snyk.io/rules/cloud/SNYK-CC-00181",
+        "isGeneratedByCustomRule": false,
+        "path": [
+          "resource",
+          "aws_s3_bucket[b]",
+          "policy"
+        ],
+        "compliance": [],
+        "description": "To protect data in transit, an S3 bucket policy should deny all HTTP requests to its objects and allow only HTTPS requests. HTTPS uses Transport Layer Security (TLS) to encrypt data, which preserves integrity and prevents tampering."
+      },
+      {
+        "severity": "medium",
+        "resolve": "Set the `aws_s3_bucket` `versioning` block `mfa_delete` field to `true`.",
+        "impact": "S3 bucket will not enforce MFA login on delete requests.",
+        "msg": "resource.aws_s3_bucket[b].versioning",
+        "remediation": {
+          "terraform": "Set the `aws_s3_bucket` `versioning` block `mfa_delete` field to `true`."
+        },
+        "type": "terraformconfig",
+        "subType": "aws_s3_bucket",
+        "issue": "S3 bucket MFA delete control is disabled",
+        "publicId": "SNYK-CC-00234",
+        "title": "S3 bucket MFA delete control is disabled",
+        "references": [
+          "https://docs.aws.amazon.com/AmazonS3/latest/userguide/MultiFactorAuthenticationDelete.html"
+        ],
+        "id": "SNYK-CC-00234",
+        "isIgnored": false,
+        "iacDescription": {
+          "issue": "S3 bucket MFA delete control is disabled",
+          "impact": "S3 bucket will not enforce MFA login on delete requests.",
+          "resolve": "Set the `aws_s3_bucket` `versioning` block `mfa_delete` field to `true`."
+        },
+        "lineNumber": 1,
+        "documentation": "https://security.snyk.io/rules/cloud/SNYK-CC-00234",
+        "isGeneratedByCustomRule": false,
+        "path": [
+          "resource",
+          "aws_s3_bucket[b]",
+          "versioning"
+        ],
+        "compliance": [],
+        "description": "S3 bucket will not enforce MFA login on delete requests."
+      }
+    ],
+    "infrastructureAsCodeSuccesses": [
+      {
+        "id": "SNYK-CC-00022",
+        "severity": "medium",
+        "type": "terraformconfig",
+        "subType": "aws_s3_bucket",
+        "path": [
+          "resource",
+          "aws_s3_bucket[b]"
+        ],
+        "msg": "resource.aws_s3_bucket[b]",
+        "isIgnored": false
+      },
+      {
+        "id": "SNYK-CC-00029",
+        "severity": "critical",
+        "type": "terraformconfig",
+        "subType": "aws_s3_bucket",
+        "path": [
+          "resource",
+          "aws_s3_bucket[b]",
+          "policy"
+        ],
+        "msg": "resource.aws_s3_bucket[b].policy",
+        "isIgnored": false
+      },
+      {
+        "id": "SNYK-CC-00107",
+        "severity": "high",
+        "type": "terraformconfig",
+        "subType": "aws_s3_bucket",
+        "path": [
+          "resource",
+          "aws_s3_bucket[b]"
+        ],
+        "msg": "resource.aws_s3_bucket[b]",
+        "isIgnored": false
+      },
+      {
+        "id": "SNYK-CC-00112",
+        "severity": "medium",
+        "type": "terraformconfig",
+        "subType": "aws_s3_bucket",
+        "path": [
+          "resource",
+          "aws_s3_bucket[b]",
+          "policy"
+        ],
+        "msg": "resource.aws_s3_bucket[b].policy",
+        "isIgnored": false
+      },
+      {
+        "id": "SNYK-CC-00191",
+        "severity": "medium",
+        "type": "terraformconfig",
+        "subType": "aws_s3_bucket",
+        "path": [
+          "resource",
+          "aws_s3_bucket[b]"
+        ],
+        "msg": "resource.aws_s3_bucket[b]",
+        "isIgnored": false
+      },
+      {
+        "id": "SNYK-CC-00195",
+        "severity": "medium",
+        "type": "terraformconfig",
+        "subType": "aws_s3_bucket",
+        "path": [
+          "resource",
+          "aws_s3_bucket[b]"
+        ],
+        "msg": "resource.aws_s3_bucket[b]",
+        "isIgnored": false
+      },
+      {
+        "id": "SNYK-CC-00266",
+        "severity": "high",
+        "type": "terraformconfig",
+        "subType": "aws_s3_bucket",
+        "path": [
+          "resource",
+          "aws_s3_bucket[b]"
+        ],
+        "msg": "resource.aws_s3_bucket[b]",
+        "isIgnored": false
+      },
+      {
+        "id": "SNYK-CC-00268",
+        "severity": "critical",
+        "type": "terraformconfig",
+        "subType": "aws_s3_bucket",
+        "path": [
+          "resource",
+          "aws_s3_bucket[b]",
+          "acl"
+        ],
+        "msg": "resource.aws_s3_bucket[b].acl",
+        "isIgnored": false
+      },
+      {
+        "id": "SNYK-CC-00280",
+        "severity": "high",
+        "type": "terraformconfig",
+        "subType": "aws_s3_bucket",
+        "path": [
+          "resource",
+          "aws_s3_bucket[b]"
+        ],
+        "msg": "resource.aws_s3_bucket[b]",
+        "isIgnored": false
+      },
+      {
+        "id": "SNYK-CC-00285",
+        "severity": "high",
+        "type": "terraformconfig",
+        "subType": "aws_s3_bucket",
+        "path": [
+          "resource",
+          "aws_s3_bucket[b]",
+          "acl"
+        ],
+        "msg": "resource.aws_s3_bucket[b].acl",
+        "isIgnored": false
+      },
+      {
+        "id": "SNYK-CC-00325",
+        "severity": "medium",
+        "type": "terraformconfig",
+        "subType": "aws_s3_bucket",
+        "path": [
+          "resource",
+          "aws_s3_bucket[b]"
+        ],
+        "msg": "resource.aws_s3_bucket[b]",
+        "isIgnored": false
+      }
+    ]
+  }
+]
