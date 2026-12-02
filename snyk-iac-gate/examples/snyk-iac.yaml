@@ -1,0 +1,25 @@
+name: Snyk IaC
+
+on:
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: snyk-iac-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  snyk-iac:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pull-requests: write # PR comment
+    steps:
+      - uses: actions/checkout@v4
+      - uses: snyk-labs/snyk-gh-pr-gatekeeper/snyk-iac-gate@main # pin to a tag or SHA
+        with:
+          snyk-token: ${{ secrets.SNYK_TOKEN }}
+          severity-threshold: high # low | medium | high | critical | none
+          path: .

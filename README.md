@@ -18,6 +18,7 @@ It comes in two variants:
 - [How it works](#how-it-works)
 - [Behavior reference](#behavior-reference)
 - [Troubleshooting](#troubleshooting)
+- [Also included: Snyk IaC Gate](#also-included-snyk-iac-gate)
 - [Repository contents](#repository-contents)
 
 ## Quick start
@@ -264,11 +265,16 @@ Every run writes a one-line summary to the job summary page.
 | Fail-closed: no Snyk check appeared within the timeout | Snyk PR checks may be disabled for the repo or branch, the PR targets a branch Snyk doesn't monitor, or Snyk is having an outage. Re-run the job after fixing it, or raise `SNYK_CHECK_APPEAR_TIMEOUT_MINUTES` |
 | Two checks named `snyk-aggregate` on a PR | More than one workflow in the repo defines a job with that name. Keep a single one |
 
+## Also included: Snyk IaC Gate
+
+[`snyk-iac-gate/`](snyk-iac-gate/README.md) is a separate composite action that runs `snyk iac test` itself, fails on a configurable severity threshold, and posts a sticky PR comment, inline annotations and a job summary. It is independent of the aggregate gate above.
+
 ## Repository contents
 
 | Path | Purpose |
 |---|---|
 | [`.github/workflows/snyk-aggregate-failopen.yaml`](.github/workflows/snyk-aggregate-failopen.yaml) | The fail-open gate: no Snyk credentials needed |
 | [`.github/workflows/snyk-aggregate.yaml`](.github/workflows/snyk-aggregate.yaml) | The fail-closed gate |
+| [`snyk-iac-gate/`](snyk-iac-gate/README.md) | Composite action: `snyk iac test` with a severity gate and PR report |
 | [`set-enterprise-snyk-secrets.sh`](set-enterprise-snyk-secrets.sh) | Sets the Snyk secret and variable on every org in an enterprise (fail-closed) |
 | [`docs/SETUP.md`](docs/SETUP.md) | Step-by-step setup guide with screenshots |

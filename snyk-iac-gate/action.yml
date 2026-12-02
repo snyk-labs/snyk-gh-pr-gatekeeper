@@ -1,0 +1,142 @@
+name: Snyk IaC Gate
+description: >-
+  Run `snyk iac test`, fail the job when issues at or above a configurable
+  severity are found, and publish the results as a sticky PR comment, a job
+  summary, and inline annotations.
+author: Snyk PR Check Gatekeeper
+branding:
+  icon: shield
+  color: purple
+
+inputs:
+  snyk-token:
+    description: Snyk API token (use a secret). Service-account tokens work well.
+    required: true
+  severity-threshold:
+    description: >-
+      Fail when a non-ignored issue at or above this severity is found.
+      One of `low`, `medium`, `high`, `critical`, or `none` (report only, never fail).
+    required: false
+    default: high
+  path:
+    description: Files or directories to scan, one per line.
+    required: false
+    default: .
+  org:
+    description: Snyk organization ID or slug to run the test under. Defaults to the token's default org.
+    required: false
+    default: ''
+  snyk-api:
+    description: Snyk API endpoint for non-US regions, for example `https://api.eu.snyk.io`.
+    required: false
+    default: ''
+  additional-args:
+    description: "Extra arguments for `snyk iac test`, for example `--detection-depth=3 --var-file=prod.tfvars`. Split on whitespace; no quoting."
+    required: false
+    default: ''
+  fail-on-scan-errors:
+    description: >-
+      Fail when `snyk iac test` could not scan a file (for example a syntax error). Unscanned
+      files would otherwise pass unnoticed. Set `false` for repos with templates the CLI can't parse.
+    required: false
+    default: 'true'
+  comment:
+    description: "Post (and keep updating) a PR comment with the results. Needs `pull-requests: write`."
+    required: false
+    default: 'true'
+  comment-tag:
+    description: Distinguishes this action's comment from others. Set a different tag per invocation if you scan several paths in one PR.
+    required: false
+    default: snyk-iac-gate
+  github-token:
+    description: Token used to post the PR comment.
+    required: false
+    default: ${{ github.token }}
+  setup-snyk:
+    description: Install the Snyk CLI. Set to `false` if your runner already has it.
+    required: false
+    default: 'true'
+
+outputs:
+  result:
+    description: "`pass`, `fail`, or `no-files` (no supported IaC files were found)."
+    value: ${{ steps.report.outputs.result }}
+  gating-count:
+    description: Number of non-ignored issues at or above the threshold.
+    value: ${{ steps.report.outputs.gating-count }}
+  scan-errors:
+    description: Number of files the CLI could not scan.
+    value: ${{ steps.report.outputs.scan-errors }}
+  critical:
+    description: Number of non-ignored critical issues.
+    value: ${{ steps.report.outputs.critical }}
+  high:
+    description: Number of non-ignored high issues.
+    value: ${{ steps.report.outputs.high }}
+  medium:
+    description: Number of non-ignored medium issues.
+    value: ${{ steps.report.outputs.medium }}
+  low:
+    description: Number of non-ignored low issues.
+    value: ${{ steps.report.outputs.low }}
+  results-file:
+    description: Path to the raw `snyk iac test` JSON results (empty when no files were found).
+    value: ${{ steps.scan.outputs.results-file }}
+
+runs:
+  using: composite
+  steps:
+    - name: Install Snyk CLI
+      if: inputs.setup-snyk == 'true'
+      # Pinned to a commit SHA (snyk/actions master); update deliberately.
+      uses: snyk/actions/setup@11b673cfb4b0dc0d860a1323caa199d54950dcce
+
+    - name: Run snyk iac test
+      id: scan
+      shell: bash
+      env:
+        SNYK_TOKEN: ${{ inputs.snyk-token }}
+        INPUT_PATH: ${{ inputs.path }}
+        INPUT_ORG: ${{ inputs.org }}
+        INPUT_SNYK_API: ${{ inputs.snyk-api }}
+        INPUT_ARGS: ${{ inputs.additional-args }}
+      run: node "$GITHUB_ACTION_PATH/src/scan.js"
+
+    - name: Evaluate results
+      id: report
+      shell: bash
+      env:
+        THRESHOLD: ${{ inputs.severity-threshold }}
+        FAIL_ON_SCAN_ERRORS: ${{ inputs.fail-on-scan-errors }}
+        RESULTS_FILE: ${{ steps.scan.outputs.results-file }}
+        COMMENT_TAG: ${{ inputs.comment-tag }}
+        RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+      run: node "$GITHUB_ACTION_PATH/src/report.js"
+
+    - name: Publish PR comment
+      if: >-
+        inputs.comment == 'true' &&
+        (github.event_name == 'pull_request' || github.event_name == 'pull_request_target')
+      shell: bash
+      env:
+        GH_TOKEN: ${{ inputs.github-token }}
+        REPO: ${{ github.repository }}
+        PR_NUMBER: ${{ github.event.pull_request.number }}
+        COMMENT_FILE: ${{ steps.report.outputs.comment-file }}
+        COMMENT_TAG: ${{ inputs.comment-tag }}
+      run: node "$GITHUB_ACTION_PATH/src/comment.js"
+
+    # Last on purpose: the comment and summary are published even when the gate fails.
+    - name: Enforce gate
+      shell: bash
+      env:
+        RESULT: ${{ steps.report.outputs.result }}
+        GATING: ${{ steps.report.outputs.gating-count }}
+        SCAN_ERRORS: ${{ steps.report.outputs.scan-errors }}
+        THRESHOLD: ${{ inputs.severity-threshold }}
+      run: |
+        if [ "$RESULT" = "fail" ]; then
+          echo "::error title=Snyk IaC gate failed::$GATING issue(s) at or above '$THRESHOLD' severity; $SCAN_ERRORS file(s) could not be scanned."
+          exit 1
+        fi
+        echo "Snyk IaC gate: $RESULT"
