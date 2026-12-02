@@ -16,20 +16,27 @@ name: Security Gatekeeper (Assets API)
 #
 # Required secret:    SNYK_TOKEN
 # Required variable:  SNYK_GROUP_ID
-# Optional variables: SNYK_API_BASE (default https://api.snyk.io; use e.g. https://api.eu.snyk.io),
-#                     SNYK_CHECK_APPEAR_TIMEOUT_MINUTES (default 120),
-#                     SNYK_APP_IDS (comma-separated GitHub App IDs allowed to report Snyk
-#                       check runs; default 372950 = the Snyk GitHub App),
-#                     SNYK_STATUS_CREATOR_IDS (comma-separated GitHub user IDs allowed to post
-#                       Snyk commit statuses; default 141718529 = snyk-io[bot]),
-#                     SNYK_NON_CHECK_PROJECT_TYPES (comma-separated Snyk project types that
-#                       never produce a PR check; default is the IaC types:
-#                       terraformconfig,k8sconfig,cloudconfig,cloudformationconfig,armconfig,helmconfig,iac)
+# Optional variables: SNYK_API_BASE (default https://api.snyk.io; must be one of the official
+#                       Snyk API hosts: api.snyk.io, api.eu.snyk.io, api.au.snyk.io, api.us.snyk.io),
+#                     SNYK_CHECK_APPEAR_TIMEOUT_MINUTES (default 120, whole minutes)
 #
-# Source verification: a check only counts if it was created by the Snyk GitHub App
+# Source verification: a check only counts if it was created by an official Snyk GitHub App
 # (check runs: app.id; commit statuses: creator.id; numeric IDs, so they
 # cannot be squatted or renamed). A check merely NAMED "snyk"
 # but posted by another workflow/app/user is ignored, so it cannot satisfy the gate.
+#
+# Trust boundary: this workflow is meant to run as a REQUIRED workflow, where repository-level
+# Actions variables override organization-level ones. Anything that decides what counts as a
+# Snyk check (the app/bot IDs and the exempt project types below) is therefore hardcoded in
+# this file, which lives in the locked-down central repo, and NOT read from vars.*. The API base
+# is restricted to an allowlist because SNYK_TOKEN is sent to it. To support another Snyk
+# deployment, edit the constants in this file.
+#
+# Official Snyk GitHub Apps / bot users, per region (verified with `gh api apps/<slug>`):
+#   US-01 snyk-io     app 372950  bot 141718529
+#   EU    snyk-io-eu  app 647416  bot 151849532
+#   AU    snyk-io-au  app 653495  bot 152058162
+#   US-02 snyk-io-us  app 653426  bot 152054537
 
 on:
   pull_request:
@@ -57,15 +64,25 @@ jobs:
           APPEAR_TIMEOUT_MIN: ${{ vars.SNYK_CHECK_APPEAR_TIMEOUT_MINUTES || '120' }}
           PR_NUMBER: ${{ github.event.pull_request.number }}
           HEAD_SHA: ${{ github.event.pull_request.head.sha }}
-          SNYK_APP_IDS: ${{ vars.SNYK_APP_IDS || '372950' }}
-          SNYK_STATUS_CREATOR_IDS: ${{ vars.SNYK_STATUS_CREATOR_IDS || '141718529' }}
-          SNYK_NON_CHECK_PROJECT_TYPES: ${{ vars.SNYK_NON_CHECK_PROJECT_TYPES || 'terraformconfig,k8sconfig,cloudconfig,cloudformationconfig,armconfig,helmconfig,iac' }}
+          # Hardcoded on purpose (see "Trust boundary" above); do not switch these to vars.*.
+          SNYK_APP_IDS: "372950,647416,653495,653426"
+          SNYK_STATUS_CREATOR_IDS: "141718529,151849532,152058162,152054537"
+          SNYK_NON_CHECK_PROJECT_TYPES: "terraformconfig,k8sconfig,cloudconfig,cloudformationconfig,armconfig,helmconfig,iac"
           REPO_URL: ${{ github.server_url }}/${{ github.repository }}
           SNYK_API_VERSION: "2024-10-15"
         run: |
           set -uo pipefail
 
           fail() { echo "::error title=Snyk gate failed::$*"; exit 1; }
+
+          # SNYK_TOKEN is sent to SNYK_API_BASE, and repo-level variables can override the
+          # org-level value, so only official Snyk API hosts are accepted.
+          [[ "$SNYK_API_BASE" =~ ^https://api(\.(eu|au|us))?\.snyk\.io$ ]] \
+            || fail "SNYK_API_BASE '$SNYK_API_BASE' is not an official Snyk API host (api.snyk.io, api.eu.snyk.io, api.au.snyk.io, api.us.snyk.io)."
+          [[ "$APPEAR_TIMEOUT_MIN" =~ ^[0-9]+$ ]] \
+            || fail "SNYK_CHECK_APPEAR_TIMEOUT_MINUTES must be a whole number of minutes (got '$APPEAR_TIMEOUT_MIN')."
+          [[ -z "${SNYK_GROUP_ID:-}" || "$SNYK_GROUP_ID" =~ ^[0-9a-fA-F-]{36}$ ]] \
+            || fail "SNYK_GROUP_ID must be a group UUID."
 
           snyk_api() {
             # $1=method $2=path+query [$3=json body] [$4=content-type]; prints body, non-zero on HTTP error
