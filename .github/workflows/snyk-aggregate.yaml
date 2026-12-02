@@ -100,36 +100,56 @@ jobs:
           }
 
           # Emits [{name,bucket}] for Snyk checks on the PR head commit, counting only
-          # checks created by the Snyk GitHub App (see header). bucket: pass|fail|pending.
+          # checks created by a Snyk GitHub App (see header). bucket: pass|fail|pending.
           # Fail-closed: only an explicit success is a pass; only known in-flight states are
           # pending; everything else (failure, error, cancelled, timed_out, neutral, skipped,
           # action_required, stale, or any state GitHub adds later) is a failure.
+          #
+          # Returns NON-ZERO if either GitHub API call fails. An API error must never look like
+          # "no checks", because callers treat an empty, settled list as a pass.
+          # Responses are projected to the few fields needed inside `gh --jq` and handed to jq via
+          # files: full check-run objects can exceed the 128 KiB single-argument limit (E2BIG).
           fetch_snyk_checks() {
-            local runs stats
-            if ! runs=$(gh api --paginate "repos/$GH_REPO/commits/$HEAD_SHA/check-runs?per_page=100" --jq '.check_runs[]' 2>/dev/null | jq -s '.'); then
-              runs="[]"
-            fi
+            local runs_f stats_f rc=0
+            runs_f=$(mktemp) && stats_f=$(mktemp) || return 1
+            gh api --paginate "repos/$GH_REPO/commits/$HEAD_SHA/check-runs?per_page=100" \
+              --jq '.check_runs[] | {name, status, conclusion, app_id: .app.id}' > "$runs_f" 2>/dev/null || rc=1
             # /statuses (not /status): includes the creator, newest first.
-            if ! stats=$(gh api --paginate "repos/$GH_REPO/commits/$HEAD_SHA/statuses?per_page=100" --jq '.[]' 2>/dev/null | jq -s '.'); then
-              stats="[]"
+            gh api --paginate "repos/$GH_REPO/commits/$HEAD_SHA/statuses?per_page=100" \
+              --jq '.[] | {context, state, creator_id: .creator.id}' > "$stats_f" 2>/dev/null || rc=1
+            if [ "$rc" -eq 0 ]; then
+              jq -n --slurpfile runs "$runs_f" --slurpfile stats "$stats_f" \
+                    --arg apps "$SNYK_APP_IDS" --arg creators "$SNYK_STATUS_CREATOR_IDS" '
+                ($apps | split(",") | map(gsub("\\s"; "") | tonumber? // empty)) as $A
+                | ($creators | split(",") | map(gsub("\\s"; "") | tonumber? // empty)) as $C
+                | [ $runs[]
+                    | select(.app_id as $i | $A | index($i))
+                    | { name,
+                        bucket: (if (.status | IN("queued","in_progress","waiting","requested","pending")) then "pending"
+                                 elif (.status == "completed" and .conclusion == "success") then "pass"
+                                 else "fail" end) } ]
+                  + ( [ $stats[] | select(.creator_id as $i | $C | index($i)) ]
+                      | reduce .[] as $s ({}; if has($s.context) then . else .[$s.context] = $s end)  # newest per context
+                      | [ .[] | { name: .context,
+                                  bucket: (if .state == "pending" then "pending"
+                                           elif .state == "success" then "pass"
+                                           else "fail" end) } ] )
+                | [ .[] | select(.name | test("snyk"; "i")) ]' || rc=1
             fi
-            jq -n --argjson runs "${runs:-[]}" --argjson stats "${stats:-[]}" \
-                  --arg apps "$SNYK_APP_IDS" --arg creators "$SNYK_STATUS_CREATOR_IDS" '
-              ($apps | split(",") | map(gsub("\\s"; "") | tonumber? // empty)) as $A
-              | ($creators | split(",") | map(gsub("\\s"; "") | tonumber? // empty)) as $C
-              | [ $runs[]
-                  | select(.app.id as $i | $A | index($i))
-                  | { name,
-                      bucket: (if (.status | IN("queued","in_progress","waiting","requested","pending")) then "pending"
-                               elif (.status == "completed" and .conclusion == "success") then "pass"
-                               else "fail" end) } ]
-                + ( [ $stats[] | select(.creator.id as $i | $C | index($i)) ]
-                    | reduce .[] as $s ({}; if has($s.context) then . else .[$s.context] = $s end)  # newest per context
-                    | [ .[] | { name: .context,
-                                bucket: (if .state == "pending" then "pending"
-                                         elif .state == "success" then "pass"
-                                         else "fail" end) } ] )
-              | [ .[] | select(.name | test("snyk"; "i")) ]'
+            rm -f "$runs_f" "$stats_f"
+            return "$rc"
+          }
+
+          # Reads the checks into CHECKS, tolerating transient GitHub API errors: returns 1 (after a
+          # warning) so the caller can wait and retry, and gives up after MAX_API_ERRORS in a row.
+          MAX_API_ERRORS=10
+          API_ERRORS=0
+          poll_checks() {
+            if CHECKS=$(fetch_snyk_checks); then API_ERRORS=0; return 0; fi
+            API_ERRORS=$(( API_ERRORS + 1 ))
+            echo "::warning title=GitHub API::Could not read PR checks ($API_ERRORS/$MAX_API_ERRORS consecutive failures); will retry."
+            [ "$API_ERRORS" -lt "$MAX_API_ERRORS" ] || fail "The GitHub API kept failing while reading the Snyk PR checks, so the result can't be verified."
+            return 1
           }
 
           # ---------- Step 0: are Snyk PR checks already on the PR? ----------
@@ -180,14 +200,24 @@ jobs:
             done
             PROJECT_TYPES="[]"
             if [ -n "$SEARCH_ASSET_ID" ]; then
-              R=$(snyk_api GET "/rest/groups/${SNYK_GROUP_ID}/assets/${SEARCH_ASSET_ID}/relationships/projects?version=${SNYK_API_VERSION}&limit=100") \
-                || fail "Failed to list projects for Snyk asset $SEARCH_ASSET_ID."
-              PROJECT_TYPES=$(echo "$R" | jq -c '[.data[]? | (.attributes.project_type // "unknown")]')
+              # Follow links.next so a repo with more than 100 projects is judged on all of them.
+              NEXT="/rest/groups/${SNYK_GROUP_ID}/assets/${SEARCH_ASSET_ID}/relationships/projects?version=${SNYK_API_VERSION}&limit=100"
+              PAGES=0
+              while [ -n "$NEXT" ]; do
+                PAGES=$(( PAGES + 1 ))
+                [ "$PAGES" -le 100 ] || fail "Snyk asset $SEARCH_ASSET_ID has more than 100 pages of projects."
+                # Only follow Snyk REST paths: the token is attached to every request.
+                [[ "$NEXT" == /rest/* ]] || fail "Unexpected pagination link from the Snyk API: $NEXT"
+                R=$(snyk_api GET "$NEXT") || fail "Failed to list projects for Snyk asset $SEARCH_ASSET_ID."
+                PROJECT_TYPES=$(echo "$R" | jq -c --argjson cur "$PROJECT_TYPES" \
+                  '$cur + [.data[]? | (.attributes.project_type | if . == null or . == "" then "unknown" else . end)]')
+                NEXT=$(echo "$R" | jq -r '.links.next // empty')
+              done
             fi
             TOTAL_PROJECTS=$(echo "$PROJECT_TYPES" | jq 'length')
             # Projects that are expected to produce a PR check = all except the exempt (IaC) types.
             PROJECT_COUNT=$(echo "$PROJECT_TYPES" | jq --arg ex "$SNYK_NON_CHECK_PROJECT_TYPES" \
-              '($ex | split(",") | map(gsub("\\s"; "") | ascii_downcase)) as $E | [.[] | select(ascii_downcase | IN($E[]) | not)] | length')
+              '($ex | split(",") | map(gsub("\\s"; "") | ascii_downcase | select(length > 0))) as $E | [.[] | select(ascii_downcase | IN($E[]) | not)] | length')
             echo "Targets: $TARGET_COUNT, projects: $TOTAL_PROJECTS ($PROJECT_COUNT expected to report PR checks; types: $(echo "$PROJECT_TYPES" | jq -c 'group_by(.) | map({(.[0]): length}) | add // {}'))."
 
             if [ "$TOTAL_PROJECTS" -eq 0 ]; then
@@ -209,7 +239,7 @@ jobs:
 
           }
 
-          CHECKS=$(fetch_snyk_checks)
+          until poll_checks; do sleep 10; done
           if [ "$(echo "$CHECKS" | jq 'length')" -gt 0 ]; then
             echo "Snyk PR check(s) already present on PR #$PR_NUMBER; skipping the Snyk lookup."
           else
@@ -219,8 +249,7 @@ jobs:
 
           DEADLINE=$(( $(date +%s) + APPEAR_TIMEOUT_MIN * 60 ))
           while :; do
-            CHECKS=$(fetch_snyk_checks)
-            [ "$(echo "$CHECKS" | jq 'length')" -gt 0 ] && break
+            if poll_checks && [ "$(echo "$CHECKS" | jq 'length')" -gt 0 ]; then break; fi
             if [ "$(date +%s)" -ge "$DEADLINE" ]; then
               fail "Repository $REPO_URL is imported to Snyk with $PROJECT_COUNT project(s), but no Snyk PR check appeared on PR #$PR_NUMBER within ${APPEAR_TIMEOUT_MIN} minutes. Snyk may be down, the PR checks integration may be disabled for this repo/branch, or the PR targets a branch Snyk does not monitor. Re-run this job once resolved, or raise SNYK_CHECK_APPEAR_TIMEOUT_MINUTES."
             fi
@@ -231,11 +260,19 @@ jobs:
 
           # Wait as long as necessary (bounded only by the job timeout) for completion.
           while :; do
-            CHECKS=$(fetch_snyk_checks)
+            # A failed API call is a retry, never "nothing pending, nothing failed".
+            poll_checks || { sleep 30; continue; }
             TOTAL=$(echo "$CHECKS" | jq 'length')
             PENDING=$(echo "$CHECKS" | jq '[.[] | select(.bucket == "pending")] | length')
             FAILED=$(echo "$CHECKS" | jq '[.[] | select(.bucket == "fail")] | length')
             echo "Snyk checks: $TOTAL total, $PENDING pending, $FAILED failed."
+
+            # Checks were detected above, so an empty list now is not a pass: keep waiting.
+            if [ "$TOTAL" -eq 0 ]; then
+              echo "::warning title=Snyk checks::No Snyk checks visible any more; waiting for them to reappear."
+              sleep 30
+              continue
+            fi
 
             if [ "$PENDING" -eq 0 ]; then
               if [ "$FAILED" -eq 0 ]; then
