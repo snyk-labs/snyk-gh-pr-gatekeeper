@@ -121,10 +121,29 @@ Both variants publish the same `snyk-aggregate` check. They differ in what they 
 |---|---|---|---|---|
 | `SNYK_TOKEN` | Secret | Yes | none | Snyk API token with `group.read` |
 | `SNYK_GROUP_ID` | Variable | Yes | none | Snyk group that contains the imported repositories |
-| `SNYK_API_BASE` | Variable | No | `https://api.snyk.io` | Snyk API base for your region, for example `https://api.eu.snyk.io` or `https://api.au.snyk.io` |
-| `SNYK_CHECK_APPEAR_TIMEOUT_MINUTES` | Variable | No | `120` | How long to wait for Snyk PR checks to appear before failing |
+| `SNYK_API_BASE` | Variable | No | `https://api.snyk.io` | Snyk API base for your region. Must be one of `https://api.snyk.io`, `https://api.eu.snyk.io`, `https://api.au.snyk.io` or `https://api.us.snyk.io`; anything else fails the job, because `SNYK_TOKEN` is sent to this host |
+| `SNYK_CHECK_APPEAR_TIMEOUT_MINUTES` | Variable | No | `120` | Whole minutes to wait for Snyk PR checks to appear before failing |
 
 The fail-open variant has no configuration.
+
+### Hardcoded trust settings (fail-closed)
+
+What counts as a genuine Snyk PR check is deliberately **not configurable through variables**. A required workflow runs in each target repository, where a repository-level variable overrides an organization-level one, so a repository admin could otherwise redefine "Snyk" to include their own workflow or user. These values are constants in [`snyk-aggregate.yaml`](.github/workflows/snyk-aggregate.yaml), which lives in your locked-down central repository. Edit them there if you need to.
+
+| Constant | Value | Meaning |
+|---|---|---|
+| `SNYK_APP_IDS` | `372950,647416,653495,653426` | The official Snyk GitHub Apps. A check run counts only if one of these created it |
+| `SNYK_STATUS_CREATOR_IDS` | `141718529,151849532,152058162,152054537` | The matching bot users, for commit statuses |
+| `SNYK_NON_CHECK_PROJECT_TYPES` | `terraformconfig,k8sconfig,cloudconfig,cloudformationconfig,armconfig,helmconfig,iac` | Snyk project types that never produce a PR check |
+
+| Region | API host | GitHub App (ID) | Bot user (ID) |
+|---|---|---|---|
+| US-01 | `api.snyk.io` | `snyk-io` (372950) | `snyk-io[bot]` (141718529) |
+| EU | `api.eu.snyk.io` | `snyk-io-eu` (647416) | `snyk-io-eu[bot]` (151849532) |
+| AU | `api.au.snyk.io` | `snyk-io-au` (653495) | `snyk-io-au[bot]` (152058162) |
+| US-02 | `api.us.snyk.io` | `snyk-io-us` (653426) | `snyk-io-us[bot]` (152054537) |
+
+A check merely *named* `snyk`, posted by another app, workflow or user, is ignored and cannot satisfy the gate. `SNYK_GROUP_ID` is still a variable; a repository admin can override it, but the token only reads groups it was granted access to.
 
 ## Setting secrets across an enterprise (fail-closed)
 
@@ -192,21 +211,23 @@ flowchart TD
     C -- yes --> D{Import target and projects?}
     D -- "no target" --> F1
     D -- "target, no projects" --> P1[PASS: nothing for Snyk to check]
-    D -- "projects" --> E[Wait up to the timeout for Snyk checks to appear]
+    D -- "only IaC projects" --> P3[PASS: Snyk reports no PR check for IaC]
+    D -- "other projects" --> E[Wait up to the timeout for Snyk checks to appear]
     E -- "timed out" --> F2[FAIL: Snyk check never appeared]
     E -- "appeared" --> W
     W -- "any check failed" --> F3[FAIL: Snyk PR check failed]
     W -- "all passed" --> P2[PASS]
 ```
 
-1. **Check the PR first.** If a Snyk PR check is already on the PR (any check whose name contains `snyk`, other than the gate itself), the gate skips the Snyk APIs and goes straight to waiting for it.
+1. **Check the PR first.** If a Snyk PR check is already on the PR, the gate skips the Snyk APIs and goes straight to waiting for it. A check counts only if its name contains `snyk` **and** an official Snyk GitHub App (check runs) or bot user (commit statuses) created it; see [Hardcoded trust settings](#hardcoded-trust-settings-fail-closed).
 2. **Otherwise look the repo up in Snyk.** It searches the Snyk group by repository URL, using both the group **Assets** search and the **Inventory** API. A repo found by either is known to Snyk.
    - Not found in either → **fail** with `Repo not imported in Snyk`.
    - Found but with no import target → **fail** with the same message.
    - Has an import target but no projects → **pass**, because there is nothing for Snyk to scan.
-   - Has projects → Snyk PR checks are expected, so wait for them.
+   - Has only Infrastructure as Code projects (Terraform, Kubernetes, CloudFormation, ARM, Helm) → **pass**, because Snyk reports no PR check for them.
+   - Has any other project → Snyk PR checks are expected, so wait for them. Every page of the project list is read, so a repository with more than 100 projects is judged on all of them.
 3. **Wait for the checks to appear**, for up to `SNYK_CHECK_APPEAR_TIMEOUT_MINUTES` (default 120 minutes). If they never show up, **fail** with an explanatory error.
-4. **Wait for the checks to finish.** The only limit is the job timeout (6 hours, the GitHub-hosted runner maximum). If any Snyk check failed, the gate fails. If all passed, it passes.
+4. **Wait for the checks to finish.** The only limit is the job timeout (6 hours, the GitHub-hosted runner maximum). Only an explicit success counts as a pass: any other state (failure, error, cancelled, timed out, neutral, skipped, action required, stale, or one GitHub adds later) fails the gate. If the GitHub API errors while polling, the gate retries and fails after 10 consecutive errors; it never treats an API error as "no checks".
 
 Every run writes a one-line summary to the job summary page.
 
@@ -218,9 +239,14 @@ Every run writes a one-line summary to the job summary page.
 | Repo not found in Snyk Assets or Inventory | not checked | **Fail**: `Repo not imported in Snyk` |
 | Repo found, no import target | not checked | **Fail**: `Repo not imported in Snyk` |
 | Repo imported, target has no projects | not checked | **Pass** |
+| Repo imported, only IaC projects (Terraform, Kubernetes, ...) | not checked | **Pass**: Snyk reports no PR check for them |
 | Repo imported with projects, no Snyk check appears in time | not checked | **Fail**: timeout error listing likely causes |
 | Snyk checks appear and all pass | **Pass** | **Pass** |
 | A Snyk check fails | **Fail** | **Fail** |
+| A Snyk check ends in any non-success state (error, cancelled, timed out, neutral, ...) | **Fail** only for `fail` | **Fail** |
+| A check named `snyk` that an official Snyk app didn't create | Counted (matched by name) | **Ignored** |
+| GitHub API error while reading checks | not applicable | Retries; **fails** after 10 consecutive errors |
+| `SNYK_API_BASE` is not an official Snyk host | not used | **Fail** before any request is sent |
 | Snyk checks still pending after the wait | **Fail** after 10 minutes | Keeps waiting, up to the job timeout |
 | `SNYK_TOKEN` or `SNYK_GROUP_ID` unavailable | not needed | **Fail**, and the message says which is missing (unless a Snyk check is already on the PR) |
 | Snyk API error | not used | **Fail**, with the API path and HTTP status |
@@ -233,6 +259,8 @@ Every run writes a one-line summary to the job summary page.
 | Fail-closed: `SNYK_GROUP_ID ... is not set` | The variable is missing or its repository access doesn't include this repo |
 | Fail-closed: `Repo not imported in Snyk` on a repo you expect to be imported | Check that the repo is imported in the Snyk group named by `SNYK_GROUP_ID`, that the token can read that group, and that `SNYK_API_BASE` matches your Snyk region |
 | Fail-closed: `Snyk asset search failed` or an HTTP 401/403/404 from Snyk | Wrong region (`SNYK_API_BASE`), invalid or expired token, or the token lacks `group.read` |
+| Fail-closed: `SNYK_API_BASE ... is not an official Snyk API host` | Use one of `api.snyk.io`, `api.eu.snyk.io`, `api.au.snyk.io`, `api.us.snyk.io`, with no trailing slash or path |
+| Fail-closed: no Snyk check appeared, but Snyk is posting one | The check was created by an app or user that isn't in the hardcoded ID lists (for example a new regional app). Add its ID in `snyk-aggregate.yaml` |
 | Fail-closed: no Snyk check appeared within the timeout | Snyk PR checks may be disabled for the repo or branch, the PR targets a branch Snyk doesn't monitor, or Snyk is having an outage. Re-run the job after fixing it, or raise `SNYK_CHECK_APPEAR_TIMEOUT_MINUTES` |
 | Two checks named `snyk-aggregate` on a PR | More than one workflow in the repo defines a job with that name. Keep a single one |
 
